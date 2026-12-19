@@ -468,7 +468,7 @@ function layoutPage(key,o={}){
    const c=j%L.cols,r=Math.floor(j/L.cols),x=x0+c*(L.cardW+gx),y=y0+r*(ch+gy),gi=idx0+j,cd=S.cards[gi]||{};
    slots.push({j,gi,x:x-ov,y,w:L.cardW+2*ov,h:ch});info.cells.push({x:x-ov,y,w:L.cardW+2*ov,h:ch});
    items.push({t:'rect',x,y,w:L.cardW,h:L.cardH,fill:cd.bg||L.cardBg,r:[L.cardRadius,L.cardRadius,L.cardRadius,L.cardRadius]});
-   if(cd.logo&&!o.light){const ax=x+L.logoPad,ay=y+L.logoPad,aw=L.cardW-2*L.logoPad,ah=L.cardH-(L.barOn?L.barH:0)-2*L.logoPad,s=Math.min(aw/cd.lw,ah/cd.lh),w=cd.lw*s,h=cd.lh*s;
+   if(cd.logo&&!o.light){const cv=cd.cover,ax=cv?x:x+L.logoPad,ay=cv?y:y+L.logoPad,aw=cv?L.cardW:L.cardW-2*L.logoPad,ah=cv?L.cardH:L.cardH-(L.barOn?L.barH:0)-2*L.logoPad,s=Math.min(aw/cd.lw,ah/cd.lh),w=cd.lw*s,h=cd.lh*s;
     items.push({t:'img',src:cd.logo,x:ax+(aw-w)/2,y:ay+(ah-h)/2,w,h})}
    if(L.barOn){const cr=L.cardRadius,by=y+L.cardH-L.barH,bc=barCols(key,cd);
     items.push({t:'rect',x:x-ov,y:by,w:L.cardW+2*ov,h:L.barH,fill:bc.bg,r:[0,0,cr,cr]});

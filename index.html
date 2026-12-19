@@ -321,6 +321,9 @@ let S={book:{w:200,h:273,bleed:3,marks:10},layout:null,activePreset:null,mioloMi
  pages:{capa:{},versoCapa:{},versoContra:{},contra:{},miolo:[{}]},cards:{}};
 let presets;try{presets=JSON.parse(localStorage.getItem('rev_presets3')||'null')}catch(e){}
 presets=presets||[{id:'p1',name:'MIOLO 5X3',cfg:{...DEF5X3}}];
+// migração: selo de letra padrão 13 mm / folga 2 mm (valores antigos 16 ou ausentes)
+const migTab=c=>{if(c){if(c.tabMaxH===undefined||c.tabMaxH===16)c.tabMaxH=13;if(c.tabGap===undefined)c.tabGap=2;if(c.tabOn===undefined)c.tabOn=true}return c};
+presets.forEach(p=>migTab(p.cfg));
 const savePresets=()=>{try{localStorage.setItem('rev_presets3',JSON.stringify(presets))}catch(e){toast('Sem armazenamento local: preset só nesta sessão')}};
 let cur='miolo:0', selCard=null, selExtra=null, selImg=null, zoom=1;
 const MIN_GAP=1;
@@ -684,7 +687,7 @@ addEventListener('resize',()=>dirty(true));
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('revista',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=rej})}
 async function persist(){try{const d=await idb();d.transaction('k','readwrite').objectStore('k').put(JSON.stringify(S),'proj')}catch(e){}}
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
-function loadState(j){const o=typeof j==='string'?JSON.parse(j):j;S=Object.assign(S,o);S.layout=o.layout?{...DEF5X3,...o.layout}:null;if(S.layout&&S.layout.cardW===50&&S.layout.barOverhang===2&&S.layout.gapX===13){Object.assign(S.layout,{cardW:54,barOverhang:0,gapX:9});S.activePreset=null}
+function loadState(j){const o=typeof j==='string'?JSON.parse(j):j;S=Object.assign(S,o);S.layout=o.layout?migTab({...DEF5X3,...o.layout}):null;if(S.layout&&S.layout.cardW===50&&S.layout.barOverhang===2&&S.layout.gapX===13){Object.assign(S.layout,{cardW:54,barOverhang:0,gapX:9});S.activePreset=null}
  if(S.layout)for(const k of['barText','footerText'])if(/TABATINGA/.test(S.layout[k]))S.layout[k]='MANAUS';ensureMiolo();cur='miolo:0';selCard=selExtra=null;ctrlsFor=null}
 $('#bSave').onclick=()=>download(new Blob([JSON.stringify(S)],{type:'application/json'}),'revista-projeto.json');
 $('#bOpen').onclick=()=>$('#fOpen').click();

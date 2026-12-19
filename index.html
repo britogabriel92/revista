@@ -108,18 +108,18 @@ function rrPath(x,y,w,h,r,tx=0,ty=0,s=1){const[a,b,c,d]=r,k=.5523,f=v=>+v.toFixe
  return`M${P(x+a,y)}L${P(x+w-b,y)}C${P(x+w-b+b*k,y)} ${P(x+w,y+b-b*k)} ${P(x+w,y+b)}L${P(x+w,y+h-c)}C${P(x+w,y+h-c+c*k)} ${P(x+w-c+c*k,y+h)} ${P(x+w-c,y+h)}L${P(x+d,y+h)}C${P(x+d-d*k,y+h)} ${P(x,y+h-d+d*k)} ${P(x,y+h-d)}L${P(x,y+a)}C${P(x,y+a-a*k)} ${P(x+a-a*k,y)} ${P(x+a,y)}Z`}
 
 /* ============ estado ============ */
-const DEF5X3={cols:3,rows:5,cardW:50,cardH:32,cardRadius:3,logoPad:1.5,cardBg:'#ffffff',
- barOn:true,barH:5,barOverhang:2,barBg:'#FFF200',barColor:'#000000',barFont:7,barText:'MANAUS',
+const DEF5X3={cols:3,rows:5,cardW:54,cardH:32,cardRadius:3,logoPad:1.5,cardBg:'#ffffff',
+ barOn:true,barH:5,barOverhang:0,barBg:'#FFF200',barColor:'#000000',barFont:7,barText:'MANAUS',
  qrOn:true,qrW:10,qrH:10,gapCardQr:2,qrBg:'#ffffff',
- gapX:13,gapY:8,hAlign:'center',vAlign:'top',
+ gapX:9,gapY:8,hAlign:'center',vAlign:'top',
  mTop:6,mLeft:10,mRight:10,mBottom:3,
  footerOn:true,footerH:12,footerBg:'#FFF200',footerText:'MANAUS',footerColor:'#000000',footerFont:15,
  pageBg:'#26247B'};
 let S={book:{w:200,h:273,bleed:3,marks:10},layout:null,activePreset:null,mioloMin:1,
  pages:{capa:{},versoCapa:{},versoContra:{},contra:{},miolo:[{}]},cards:{}};
-let presets;try{presets=JSON.parse(localStorage.getItem('rev_presets2')||'null')}catch(e){}
+let presets;try{presets=JSON.parse(localStorage.getItem('rev_presets3')||'null')}catch(e){}
 presets=presets||[{id:'p1',name:'MIOLO 5X3',cfg:{...DEF5X3}}];
-const savePresets=()=>{try{localStorage.setItem('rev_presets2',JSON.stringify(presets))}catch(e){toast('Sem armazenamento local: preset só nesta sessão')}};
+const savePresets=()=>{try{localStorage.setItem('rev_presets3',JSON.stringify(presets))}catch(e){toast('Sem armazenamento local: preset só nesta sessão')}};
 let cur='miolo:0', selCard=null, selExtra=null, zoom=1;
 const MIN_GAP=1;
 
@@ -257,7 +257,7 @@ function pickImage(cb){const i=document.createElement('input');i.type='file';i.a
 const GROUPS=[
  ['Grade',[['cols','Colunas',1,8,1],['rows','Linhas',1,10,1]]],
  ['Card',[['cardW','Largura mm',10,120,.5],['cardH','Altura mm',8,120,.5],['cardRadius','Raio mm',0,10,.5],['logoPad','Folga logo mm',0,10,.5],['cardBg','Cor do card','color']]],
- ['Faixa do card',[['barOn','Faixa ativa','bool'],['barH','Altura mm',2,15,.5],['barOverhang','Sobra lateral mm',0,6,.5],['barBg','Cor da faixa','color'],['barColor','Cor do texto','color'],['barFont','Fonte pt',3,16,.5],['barText','Texto padrão','text']]],
+ ['Faixa do card',[['barOn','Faixa ativa','bool'],['barH','Altura mm',2,15,.5],['barOverhang','Sobra lateral mm (0 = dentro do card)',0,6,.5],['barBg','Cor da faixa','color'],['barColor','Cor do texto','color'],['barFont','Fonte pt',3,16,.5],['barText','Texto padrão','text']]],
  ['QR Code (área)',[['qrOn','Área do QR','bool'],['qrW','Largura mm',4,40,.5],['qrH','Altura mm',4,40,.5],['gapCardQr','Card ↔ QR mm',1,15,.5],['qrBg','Cor da área','color']]],
  ['Espaçamento',[['gapX','Horizontal mm',1,60,.5],['gapY','Vertical mm',1,60,.5],['hAlign','Alinh. horiz.','sel',[['center','Centralizado'],['spread','Distribuir']]],['vAlign','Alinh. vert.','sel',[['top','Topo'],['center','Centro'],['spread','Distribuir']]]]],
  ['Margens de segurança',[['mTop','Topo mm',0,40,.5],['mLeft','Esquerda mm',0,40,.5],['mRight','Direita mm',0,40,.5],['mBottom','Acima rodapé mm',0,40,.5]]],
@@ -363,7 +363,8 @@ addEventListener('resize',()=>dirty(true));
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('revista',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=rej})}
 async function persist(){try{const d=await idb();d.transaction('k','readwrite').objectStore('k').put(JSON.stringify(S),'proj')}catch(e){}}
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
-function loadState(j){const o=typeof j==='string'?JSON.parse(j):j;S=Object.assign(S,o);S.layout=o.layout?{...DEF5X3,...o.layout}:null;if(S.layout)for(const k of['barText','footerText'])if(/TABATINGA/.test(S.layout[k]))S.layout[k]='MANAUS';ensureMiolo();cur='miolo:0';selCard=selExtra=null;ctrlsFor=null}
+function loadState(j){const o=typeof j==='string'?JSON.parse(j):j;S=Object.assign(S,o);S.layout=o.layout?{...DEF5X3,...o.layout}:null;if(S.layout&&S.layout.cardW===50&&S.layout.barOverhang===2&&S.layout.gapX===13){Object.assign(S.layout,{cardW:54,barOverhang:0,gapX:9});S.activePreset=null}
+ if(S.layout)for(const k of['barText','footerText'])if(/TABATINGA/.test(S.layout[k]))S.layout[k]='MANAUS';ensureMiolo();cur='miolo:0';selCard=selExtra=null;ctrlsFor=null}
 $('#bSave').onclick=()=>download(new Blob([JSON.stringify(S)],{type:'application/json'}),'revista-projeto.json');
 $('#bOpen').onclick=()=>$('#fOpen').click();
 $('#fOpen').onchange=async e=>{if(e.target.files[0]){loadState(await e.target.files[0].text());dirty();toast('Projeto aberto')}};

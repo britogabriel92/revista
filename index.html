@@ -464,7 +464,7 @@ addEventListener('keydown',e=>{if(!pf)return;if(e.key==='ArrowRight')pf.flipNext
 async function seedLive(){try{const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src='assets/academia-live.png'});
  const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);
  S.cards[0]={name:'Academia Live',logo:c.toDataURL('image/png'),lw:im.width,lh:im.height,logoUrl:'assets/academia-live.png'}}catch(e){}}
-(async()=>{const saved=await restore();if(saved){try{loadState(saved)}catch(e){}}else await seedLive();ensureMiolo();dirty()})();
+(async()=>{const saved=await restore();if(saved){try{loadState(saved)}catch(e){}}if(!S.cards[0])await seedLive();ensureMiolo();dirty()})();
 </script>
 </body>
 </html>

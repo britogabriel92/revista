@@ -503,7 +503,7 @@ function layoutPage(key,o={}){
   for(let j=0;j<vis;j++){
    const c=j%L.cols,r=Math.floor(j/L.cols),x=x0+c*(L.cardW+gx),y=y0+r*(ch+gy),gi=idx0+j,cd=S.cards[gi]||{};
    slots.push({j,gi,x:x-ov,y,w:L.cardW+2*ov,h:ch});info.cells.push({x:x-ov,y,w:L.cardW+2*ov,h:ch});
-   items.push({t:'rect',x,y,w:L.cardW,h:L.cardH,fill:cd.bg||L.cardBg,r:[L.cardRadius,L.cardRadius,L.cardRadius,L.cardRadius]});
+   items.push({t:'rect',x,y,w:L.cardW,h:L.cardH,fill:cd.bg||(!cd.cover&&cd.abg)||L.cardBg,r:[L.cardRadius,L.cardRadius,L.cardRadius,L.cardRadius]});
    if(cd.logo&&!o.light){const cv=cd.cover,ax=cv?x:x+L.logoPad,ay=cv?y:y+L.logoPad,aw=cv?L.cardW:L.cardW-2*L.logoPad,ah=cv?L.cardH:L.cardH-(L.barOn?L.barH:0)-2*L.logoPad,s=Math.min(aw/cd.lw,ah/cd.lh),w=cd.lw*s,h=cd.lh*s;
     items.push({t:'img',src:cd.logo,x:ax+(aw-w)/2,y:ay+(ah-h)/2,w,h})}
    if(L.barOn){const cr=L.cardRadius,by=y+L.cardH-L.barH,bc=barCols(key,cd);
@@ -743,7 +743,14 @@ $('#bDelM').onclick=()=>{if(S.mioloMin>1){if(mioloHasContent(S.mioloMin-1)&&!con
 
 /* ============ ciclo de render ============ */
 let raf=0,thumbT=0,saveT=0;
-function dirty(light){if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderPreview();syncCtrls();if(!light){buildInsp();buildPresets();buildCtrlsMaybe()}
+/* cor de fundo automática: imagem que não preenche o card ganha o card pintado com a cor predominante da borda dela */
+let abgBusy=false;
+function edgeColor(src){return new Promise(res=>{const im=new Image();im.onload=()=>{try{const W=64,H=Math.max(8,Math.round(64*im.height/im.width)),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,W,H);const d=x.getImageData(0,0,W,H).data,bins=new Map();
+ for(let py=0;py<H;py++)for(let px=0;px<W;px++){if(px>1&&px<W-2&&py>1&&py<H-2)continue;const o=(py*W+px)*4;if(d[o+3]<128)continue;const k=(d[o]>>4)<<8|(d[o+1]>>4)<<4|d[o+2]>>4,b=bins.get(k)||[0,0,0,0];b[0]++;b[1]+=d[o];b[2]+=d[o+1];b[3]+=d[o+2];bins.set(k,b)}
+ let best=null;for(const b of bins.values())if(!best||b[0]>best[0])best=b;if(!best)return res('#ffffff');const h=v=>Math.round(v/best[0]).toString(16).padStart(2,'0'),col='#'+h(best[1])+h(best[2])+h(best[3]);
+ res(/^#(f[4-9a-f]){3}$/i.test(col)?'#ffffff':col)}catch(e){res('#ffffff')}};im.onerror=()=>res('#ffffff');im.src=src})}
+async function autoBgScan(){if(abgBusy)return;abgBusy=true;let ch=false;try{for(const cd of Object.values(S.cards)){if(!cd||!cd.logo||cd.cover)continue;const k=cd.logo.length;if(cd.abgK===k)continue;cd.abg=await edgeColor(cd.logo);cd.abgK=k;ch=true}}finally{abgBusy=false}if(ch)dirty(true)}
+function dirty(light){if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderPreview();autoBgScan();syncCtrls();if(!light){buildInsp();buildPresets();buildCtrlsMaybe()}
  clearTimeout(thumbT);thumbT=setTimeout(buildSeq,light?250:30);clearTimeout(saveT);saveT=setTimeout(persist,900)})}
 let ctrlsFor=null;function buildCtrlsMaybe(){const k=!!S.layout;if(ctrlsFor!==k||!$('#ctrls').children.length){ctrlsFor=k;buildCtrls()}}
 ['gSafe','gBleed','gGrid'].forEach(id=>$('#'+id).onchange=e=>{({gSafe:()=>showSafe=e.target.checked,gBleed:()=>showBleed=e.target.checked,gGrid:()=>showGrid=e.target.checked})[id]();dirty(true)});
@@ -826,7 +833,7 @@ async function cPull(first){if(!CL.on||CL.busy||CL.need)return;try{const m=await
 async function cEditions(){const fs=await dFiles(true),rem=[...fs.keys()].filter(n=>/^ed-.*\.json$/.test(n)).map(n=>n.slice(3,-5)),loc=await dbAll();
  for(const id of rem.filter(x=>!loc.some(e=>e.id===x))){const t=await dGet('ed-'+id+'.json');if(t)await dbPut('ed:'+id,JSON.parse(await unpack(t)))}
  for(const e of loc.filter(e=>!rem.includes(e.id)))await cPushObj('ed-'+e.id+'.json',e)}
-function cSoon(){clearTimeout(CL.t);if(CL.on)CL.t=setTimeout(cPush,8000)}
+function cSoon(){clearTimeout(CL.t);if(CL.on)CL.t=setTimeout(cPush,1500)}
 function cStat(){const el=$('#clChip');if(!el)return;const t=CL.at?new Date(CL.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
  if(!CL.cid){el.className='wa';el.textContent='☁ Sincronizar com Google Drive'}else if(!CL.on){el.className='wa';el.textContent='☁ Entrar com Google'}else if(CL.need){el.className='wa';el.textContent='☁ Reconectar Google — toque'}else if(CL.err){el.className='er';el.textContent='☁ Erro no Drive — toque'}else{el.className='ok';el.textContent='☁ Drive '+(CL.busy?'sincronizando…':'sincronizado '+t)}}
 async function cConnect(){try{await gAuth(true);cStat();toast('Conectado ao Google Drive');await cPull(true)}catch(e){toast('Não conectou: '+(e.message||e))}}
@@ -1022,7 +1029,7 @@ $('#pPrev').onclick=()=>goPage(-1);$('#pNext').onclick=()=>goPage(1);
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test((e.target.tagName||'')))return;if(e.key==='ArrowLeft'||e.key==='PageUp')goPage(-1);if(e.key==='ArrowRight'||e.key==='PageDown')goPage(1)});
 // informações da página no topo do palco
 $('#pgName').insertAdjacentHTML('beforebegin','<span id="pgInfo"></span>');
-const sbar=document.createElement('div');sbar.id='sbar';$('#stage').after(sbar);sbar.append($('#pgName'),$('#pgInfo'));{const c=document.createElement('button');c.id='svChip';c.onclick=()=>{if(BK.err)persist();else if(!BK.h)pickFolder();else if(!BK.perm)folderOk(true).then(()=>persist());else if(confirm('Trocar a pasta de backup?'))pickFolder()};sbar.append(c)}
+const sbar=document.createElement('div');sbar.id='sbar';$('#stage').after(sbar);sbar.append($('#pgName'),$('#pgInfo'));
 const _rp=renderPreview;renderPreview=function(){_rp();const L=S.layout,pg=getPg(cur),isM=cur.startsWith('miolo:');
  $('#pgInfo').innerHTML=(isM&&L?'<b>'+L.rows+'×'+L.cols+'</b><b>card '+r2(L.cardW)+'×'+r2(L.cardH)+' mm</b><b>'+(L.cols*L.rows-(pg.removed||0))+' cards</b>':'<b>'+S.book.w+'×'+S.book.h+' mm</b>')};
 // etiqueta de tipo na lista de páginas
@@ -1068,7 +1075,7 @@ const _rp2=renderPreview;renderPreview=function(){_rp2();updRing()};
 const cm=document.createElement('div');cm.id='cmdk';cm.innerHTML='<div class="box"><input id="cmdIn" placeholder="Digite um comando, página ou preset…  (Esc fecha)" autocomplete="off"><ul id="cmdUl"></ul></div>';document.body.appendChild(cm);
 document.body.insertAdjacentHTML('beforeend','<div id="cmdkHint">Ctrl+K · comandos</div>');
 let cmdSel=0,cmdList=[];
-function cmdItems(){const A=[['Restaurar versão anterior…','Ação',()=>restoreMenu()],['Escolher pasta de backup automático','Ação',()=>pickFolder()],['Finalizar edição','Ação',()=>$('#bFinal').click()],['Revistas finalizadas','Ação',()=>$('#bShelf').click()],['Leitura 3D','Ação',()=>$('#bFlip').click()],['Exportar PDF…','Ação',()=>$('#bExp').click()],['Adicionar imagem','Ação',()=>$('#bAddImg').click()],['Adicionar página de miolo','Ação',()=>$('#bAddM').click()],['Salvar projeto (.json)','Ação',()=>$('#bSave').click()],['Configurar livro (tamanho, sangria)','Ação',()=>$('#bBook').click()],['Ordenar cards A–Z agora','Ação',()=>{if(S.layout)S.layout.sortOn=true;toast(sortCards()?'Cards reordenados A–Z':'Já estão em ordem');dirty()}],['Vitrine 3D liga/desliga','Visual',()=>$('#bVit').click()],['Ajustar zoom','Visual',()=>$('#zf').click()],['Mostrar / ocultar guias de margem','Visual',()=>$('#gSafe').click()],['Mostrar / ocultar sangria','Visual',()=>$('#gBleed').click()]];
+function cmdItems(){const A=[['Restaurar versão anterior…','Ação',()=>restoreMenu()],['Finalizar edição','Ação',()=>$('#bFinal').click()],['Revistas finalizadas','Ação',()=>$('#bShelf').click()],['Leitura 3D','Ação',()=>$('#bFlip').click()],['Exportar PDF…','Ação',()=>$('#bExp').click()],['Adicionar imagem','Ação',()=>$('#bAddImg').click()],['Adicionar página de miolo','Ação',()=>$('#bAddM').click()],['Salvar projeto (.json)','Ação',()=>$('#bSave').click()],['Configurar livro (tamanho, sangria)','Ação',()=>$('#bBook').click()],['Ordenar cards A–Z agora','Ação',()=>{if(S.layout)S.layout.sortOn=true;toast(sortCards()?'Cards reordenados A–Z':'Já estão em ordem');dirty()}],['Vitrine 3D liga/desliga','Visual',()=>$('#bVit').click()],['Ajustar zoom','Visual',()=>$('#zf').click()],['Mostrar / ocultar guias de margem','Visual',()=>$('#gSafe').click()],['Mostrar / ocultar sangria','Visual',()=>$('#gBleed').click()]];
  seq().forEach(s=>A.push(['Ir para: '+s.name,'Página',()=>{cur=s.key;selCard=selExtra=selImg=null;dirty()}]));
  presets.forEach(p=>A.push(['Aplicar preset: '+p.name,'Preset',()=>{const el=document.querySelector('[data-p="'+p.id+'"]');el&&el.click()}]));return A}
 function cmdRender(){const q=$('#cmdIn').value.toLowerCase().trim();cmdList=cmdItems().filter(i=>!q||i[0].toLowerCase().includes(q));cmdSel=Math.min(cmdSel,Math.max(0,cmdList.length-1));

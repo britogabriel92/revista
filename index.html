@@ -486,9 +486,10 @@ $('#bBook').onclick=()=>dlg(`<h3>Livro</h3>
 
 /* ============ exportação PDF canoa ============ */
 function impose(n){const s=[];for(let k=0;k<n/4;k++){s.push([n-1-2*k,2*k]);s.push([2*k+1,n-2-2*k])}return s} // [esq,dir]
-async function buildCanoa(keys,label,normal=false){
+const B_marks=()=>S.book.marks;
+async function buildCanoa(keys,label,normal=false,clean=false){
  const{PDFDocument,StandardFonts,rgb,pushGraphicsState,popGraphicsState,rectangle,clip,endPath,moveTo,lineTo,appendBezierCurve,closePath}=PDFLib;
- const B=S.book,M=B.marks,b=B.bleed,doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.HelveticaBold);
+ const B=S.book,M=clean?0:B_marks(),b=clean?0:S.book.bleed,doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.HelveticaBold);
  const SW=(normal?1:2)*B.w+2*M,SH=B.h+2*M,imgs=new Map(),col=hx=>{const m=CMYKMAP[hx.toUpperCase()];if(m)return PDFLib.cmyk(m[0]/100,m[1]/100,m[2]/100,m[3]/100);const[r,g,b]=hex2rgb(hx),k=1-Math.max(r,g,b);return k>=1?PDFLib.cmyk(0,0,0,1):PDFLib.cmyk((1-r-k)/(1-k),(1-g-k)/(1-k),(1-b-k)/(1-k),k)};
  const emb=async src=>{if(!imgs.has(src)){const by=Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0));imgs.set(src,/image\/png/.test(src.slice(0,30))?await doc.embedPng(by):await doc.embedJpg(by))}return imgs.get(src)};
  const lay=keys.map(k=>k?layoutPage(k).items:[{t:'rect',x:-b,y:-b,w:B.w+2*b,h:B.h+2*b,fill:'#ffffff'}]);
@@ -515,6 +516,7 @@ async function buildCanoa(keys,label,normal=false){
     else if(it.t==='text'){const s=pdfText(it.text),w=font.widthOfTextAtSize(s,it.size);
      pg.drawText(s,{x:(ox+it.x)*MM-(it.align==='l'?0:it.align==='r'?w:w/2),y:Hpt-(M+it.y)*MM,size:it.size,font,color:col(it.fill)})}}
    pg.pushOperators(popGraphicsState())}
+  if(clean)continue; // sem sangria e sem marcas
   // marcas de corte + dobra
   const k=PDFLib.cmyk(1,1,1,1),ln=(a,c,d,e)=>pg.drawLine({start:{x:a*MM,y:Hpt-c*MM},end:{x:d*MM,y:Hpt-e*MM},thickness:.3,color:k}),o=b+1,e=M-1;
   for(const x of[M,M+(normal?1:2)*B.w])for(const y of[M,M+B.h]){const sx=x===M?-1:1,sy=y===M?-1:1;ln(x+sx*o,y,x+sx*e,y);ln(x,y+sy*o,x,y+sy*e)}
@@ -534,17 +536,18 @@ function needPages(n){const x=4-n%4;dlg(`<h3>Miolo não está em múltiplo de 4<
  <button data-add="text">+ ${x} página(s) de texto</button><button data-add="img">+ ${x} página(s) de imagem</button></div>`,()=>{
  $('#dlgBody').onclick=e=>{const t=e.target.dataset.add;if(t){$('#dlg').close();addPages(t,x)}}})}
 async function runExport(kind){
- const book=kind.startsWith('livro'),cover=kind.startsWith('capa'),normal=kind.endsWith('normal');
+ const book=kind.startsWith('livro'),cover=kind.startsWith('capa'),clean=kind.endsWith('limpo'),normal=kind.endsWith('normal')||clean;
  let keys=book?seq().map(s=>s.key):cover?['capa','versoCapa','versoContra','contra']:S.pages.miolo.map((_,i)=>'miolo:'+i);const n=keys.length;
  if(!cover){const w=exportWarns(keys);if(w.length&&!confirm('Avisos:\n'+w.join('\n')+'\n\nExportar mesmo assim?'))return;if(!normal&&!book&&n%4)return needPages(n)}
  toast('Gerando PDF…');
- try{const bytes=await buildCanoa(keys,book?'LIVRO':cover?'CAPA':'MIOLO',normal);
-  download(new Blob([bytes],{type:'application/pdf'}),'revista-'+(book?'livro':cover?'capa':'miolo')+(normal?'-normal':'-canoa')+'.pdf');
+ try{const bytes=await buildCanoa(keys,book?'LIVRO':cover?'CAPA':'MIOLO',normal,clean);
+  download(new Blob([bytes],{type:'application/pdf'}),'revista-'+(book?'livro':cover?'capa':'miolo')+(clean?'-limpo':normal?'-normal':'-canoa')+'.pdf');
   toast('PDF gerado')}catch(e){toast('Erro: '+e.message);console.error(e)}}
 $('#bExp').onclick=()=>dlg(`<h3>Exportar PDF</h3><p class="hint">Todos com sangria e marcas de corte. Canoa = montado em folhas para grampo.</p>
  <div style="display:grid;gap:8px"><button class="p" data-x="capa-canoa">Capa — montado canoa</button><button class="p" data-x="miolo-canoa">Miolo — montado canoa</button>
  <button data-x="capa-normal">Capa — normal (páginas em sequência)</button><button data-x="miolo-normal">Miolo — normal (páginas em sequência)</button>
- <button data-x="livro-normal">Livro inteiro — páginas em sequência</button></div>`,()=>{
+ <button data-x="livro-normal">Livro inteiro — páginas em sequência (sangria + marcas)</button>
+ <button data-x="livro-limpo">Livro inteiro — sem sangria e sem marcas de corte</button></div>`,()=>{
  $('#dlgBody').onclick=e=>{const x=e.target.dataset.x;if(x){$('#dlg').close();runExport(x)}}});
 
 /* ============ leitura 3D (flipbook HTML) ============ */

@@ -316,14 +316,14 @@ const DEF5X3={autoFill:true,autoBg:true,autoBar:true,capFont:8,capMinH:5,cols:3,
  qrOn:true,qrW:10,qrH:10,gapCardQr:2,qrBg:'#ffffff',
  gapX:9,gapY:8,hAlign:'center',vAlign:'top',
  mTop:6,mLeft:10,mRight:10,mBottom:3,
- tabOn:true,tabGap:2,tabMaxH:13,footerOn:true,footerH:12,footerBg:'#FFF200',footerText:'MANAUS',footerColor:'#000000',footerFont:15,
+ sortOn:true,tabOn:true,tabGap:2,tabMaxH:13,footerOn:true,footerH:12,footerBg:'#FFF200',footerText:'MANAUS',footerColor:'#000000',footerFont:15,
  pageBg:'#26247B'};
 let S={book:{w:200,h:273,bleed:3,marks:10},layout:null,activePreset:null,mioloMin:1,
  pages:{capa:{},versoCapa:{},versoContra:{},contra:{},miolo:[{}]},cards:{}};
 let presets;try{presets=JSON.parse(localStorage.getItem('rev_presets3')||'null')}catch(e){}
 presets=presets||[{id:'p1',name:'MIOLO 5X3',cfg:{...DEF5X3}}];
 // migração: selo de letra padrão 13 mm / folga 2 mm (valores antigos 16 ou ausentes)
-const migTab=c=>{if(c){if(c.tabMaxH===undefined||c.tabMaxH===16)c.tabMaxH=13;if(c.tabGap===undefined)c.tabGap=2;if(c.tabOn===undefined)c.tabOn=true}return c};
+const migTab=c=>{if(c){if(c.tabMaxH===undefined||c.tabMaxH===16)c.tabMaxH=13;if(c.tabGap===undefined)c.tabGap=2;if(c.tabOn===undefined)c.tabOn=true;if(c.sortOn===undefined)c.sortOn=true}return c};
 presets.forEach(p=>migTab(p.cfg));
 const savePresets=()=>{try{localStorage.setItem('rev_presets3',JSON.stringify(presets))}catch(e){toast('Sem armazenamento local: preset só nesta sessão')}};
 let cur='miolo:0', selCard=null, selExtra=null, selImg=null, zoom=1;
@@ -419,6 +419,16 @@ function freeRects(key){const L=S.layout,pg=getPg(key),per=L.cols*L.rows,free=pe
   let good=true;for(let y=r;y<r+rh&&good;y++)for(let x=c;x<c+cw;x++)if(!ok(y*L.cols+x)){good=false;break}
   if(good)(res[cw+'x'+rh]||(res[cw+'x'+rh]=[])).push({c,r,cw,rh})}
  return res}
+/* regra: cards em ordem alfabética (segmento, depois empresa), só nas posições visíveis das páginas */
+const naz=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function sortCards(){const L=S.layout;if(!L||L.sortOn===false)return false;const per=L.cols*L.rows,pos=[];
+ S.pages.miolo.forEach((pg,i)=>{for(let j=0;j<per-(pg.removed||0);j++)pos.push(i*per+j)});
+ const items=pos.map(p=>S.cards[p]).filter(c=>c&&(c.cat||c.name)),rest=pos.map(p=>S.cards[p]).filter(c=>c&&!(c.cat||c.name));
+ const cmp=(a,b)=>naz(a.cat).localeCompare(naz(b.cat))||naz(a.name).localeCompare(naz(b.name));
+ const cur0=S.cards[selCard];items.sort(cmp);const all=[...items,...rest],old=pos.map(p=>S.cards[p]);
+ if(all.every((c,k)=>c===old[k]))return false;
+ pos.forEach(p=>delete S.cards[p]);all.forEach((c,k)=>{S.cards[pos[k]]=c});
+ if(cur0){const k=all.indexOf(cur0);if(k>=0)selCard=pos[k]}return true}
 /* selo de letra (índice lateral): letra = 1ª letra da empresa; cada letra nova desce um bloco */
 const letterOf=n=>{const c=String(n||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').charAt(0).toUpperCase();return c>='A'&&c<='Z'?c:(c?'#':'')};
 function tabLetters(L){const per=L.cols*L.rows,set=new Set();S.pages.miolo.forEach((pg,i)=>{const vis=per-(pg.removed||0);for(let j=0;j<vis;j++){const c=S.cards[i*per+j],l=c&&letterOf(c.cat||c.name);if(l)set.add(l)}});return[...set].sort()}
@@ -544,7 +554,7 @@ const GROUPS=[
  ['QR Code (área)',[['qrOn','Área do QR','bool'],['qrW','Largura mm',4,40,.5],['qrH','Altura mm',4,40,.5],['gapCardQr','Card ↔ QR mm',1,15,.5],['qrBg','Cor da área','color']]],
  ['Espaçamento',[['gapX','Horizontal mm',1,60,.5],['gapY','Vertical mm',1,60,.5],['hAlign','Alinh. horiz.','sel',[['center','Centralizado'],['spread','Distribuir']]],['vAlign','Alinh. vert.','sel',[['top','Topo'],['center','Centro'],['spread','Distribuir']]]]],
  ['Margens de segurança',[['_lock','','lock'],['mTop','Topo mm',0,40,.5],['mLeft','Esquerda mm',0,40,.5],['mRight','Direita mm',0,40,.5],['mBottom','Acima rodapé mm',0,40,.5]]],
-['Selo de letra (índice lateral)',[['tabOn','Selo A, B, C… automático','bool'],['tabGap','Folga até os cards mm',0,10,.5],['tabMaxH','Altura máx. do bloco mm',6,30,.5]]],
+['Ordem e selo (índice lateral)',[['sortOn','Ordenar A–Z (segmento, empresa)','bool'],['tabOn','Selo A, B, C… automático','bool'],['tabGap','Folga até os cards mm',0,10,.5],['tabMaxH','Altura máx. do bloco mm',6,30,.5]]],
  ['Rodapé',[['footerOn','Rodapé ativo','bool'],['footerH','Altura mm',3,40,.5],['footerBg','Cor','color'],['footerText','Texto','text'],['footerColor','Cor texto','color'],['footerFont','Fonte pt',6,40,.5]]],
  ['Legenda das imagens',[['capFont','Fonte pt',5,14,.5],['capMinH','Altura mínima mm',3,12,.5]]],
  ['Fundo',[['autoBg','Cor automática por página','bool'],['pageBg','Cor fixa (se auto off)','color']]]];
@@ -615,7 +625,8 @@ $('#insp').addEventListener('input',e=>{const t=e.target;
  else if(t.id==='pBg'){getPg(cur).bg=t.value;dirty(true)}
  else if(t.dataset.c){(S.cards[selCard]||(S.cards[selCard]={}))[t.dataset.c]=t.value;dirty(true)}
  else if(t.dataset.e){const x=getPg(cur).extras.find(q=>q.id===selExtra);x[t.dataset.e]=t.type==='number'?parseFloat(t.value)||0:t.value;clampExtra(x);dirty(true)}});
-$('#insp').addEventListener('change',e=>{if(e.target.id==='pArtM'){getPg(cur).artMode=e.target.value;dirty()}});
+$('#insp').addEventListener('change',e=>{if(e.target.dataset.c==='cat'||e.target.dataset.c==='name'){if(sortCards())toast('Cards reordenados A–Z');dirty();return}
+ if(e.target.id==='pArtM'){getPg(cur).artMode=e.target.value;dirty()}});
 $('#insp').addEventListener('click',e=>{const id=e.target.id,pg=getPg(cur);
  if(id==='iBgR'){delete (S.cards[selCard]||{}).bg}else if(id==='iBarR'){delete (S.cards[selCard]||{}).barBg}
  else if(id==='iLogo'){const k=selCard;return pickImage(im=>{const cd=S.cards[k]||(S.cards[k]={});cd.logo=im.src;cd.lw=im.w;cd.lh=im.h;delete cd.logoUrl;dirty()})}
@@ -692,7 +703,8 @@ addEventListener('resize',()=>dirty(true));
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('revista',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=rej})}
 async function persist(){try{const d=await idb();d.transaction('k','readwrite').objectStore('k').put(JSON.stringify(S),'proj')}catch(e){}}
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
-function loadState(j){const o=typeof j==='string'?JSON.parse(j):j;S=Object.assign(S,o);S.layout=o.layout?migTab({...DEF5X3,...o.layout}):null;if(S.layout&&S.layout.cardW===50&&S.layout.barOverhang===2&&S.layout.gapX===13){Object.assign(S.layout,{cardW:54,barOverhang:0,gapX:9});S.activePreset=null}
+function loadState(j){const _r=loadState0(j);sortCards();return _r}
+function loadState0(j){const o=typeof j==='string'?JSON.parse(j):j;S=Object.assign(S,o);S.layout=o.layout?migTab({...DEF5X3,...o.layout}):null;if(S.layout&&S.layout.cardW===50&&S.layout.barOverhang===2&&S.layout.gapX===13){Object.assign(S.layout,{cardW:54,barOverhang:0,gapX:9});S.activePreset=null}
  if(S.layout)for(const k of['barText','footerText'])if(/TABATINGA/.test(S.layout[k]))S.layout[k]='MANAUS';ensureMiolo();cur='miolo:0';selCard=selExtra=null;ctrlsFor=null}
 $('#bSave').onclick=()=>download(new Blob([JSON.stringify(S)],{type:'application/json'}),'revista-projeto.json');
 $('#bOpen').onclick=()=>$('#fOpen').click();
@@ -915,7 +927,7 @@ const _rp2=renderPreview;renderPreview=function(){_rp2();updRing()};
 const cm=document.createElement('div');cm.id='cmdk';cm.innerHTML='<div class="box"><input id="cmdIn" placeholder="Digite um comando, página ou preset…  (Esc fecha)" autocomplete="off"><ul id="cmdUl"></ul></div>';document.body.appendChild(cm);
 document.body.insertAdjacentHTML('beforeend','<div id="cmdkHint">Ctrl+K · comandos</div>');
 let cmdSel=0,cmdList=[];
-function cmdItems(){const A=[['Finalizar edição','Ação',()=>$('#bFinal').click()],['Revistas finalizadas','Ação',()=>$('#bShelf').click()],['Leitura 3D','Ação',()=>$('#bFlip').click()],['Exportar PDF…','Ação',()=>$('#bExp').click()],['Adicionar imagem','Ação',()=>$('#bAddImg').click()],['Adicionar página de miolo','Ação',()=>$('#bAddM').click()],['Salvar projeto (.json)','Ação',()=>$('#bSave').click()],['Configurar livro (tamanho, sangria)','Ação',()=>$('#bBook').click()],['Vitrine 3D liga/desliga','Visual',()=>$('#bVit').click()],['Ajustar zoom','Visual',()=>$('#zf').click()],['Mostrar / ocultar guias de margem','Visual',()=>$('#gSafe').click()],['Mostrar / ocultar sangria','Visual',()=>$('#gBleed').click()]];
+function cmdItems(){const A=[['Finalizar edição','Ação',()=>$('#bFinal').click()],['Revistas finalizadas','Ação',()=>$('#bShelf').click()],['Leitura 3D','Ação',()=>$('#bFlip').click()],['Exportar PDF…','Ação',()=>$('#bExp').click()],['Adicionar imagem','Ação',()=>$('#bAddImg').click()],['Adicionar página de miolo','Ação',()=>$('#bAddM').click()],['Salvar projeto (.json)','Ação',()=>$('#bSave').click()],['Configurar livro (tamanho, sangria)','Ação',()=>$('#bBook').click()],['Ordenar cards A–Z agora','Ação',()=>{if(S.layout)S.layout.sortOn=true;toast(sortCards()?'Cards reordenados A–Z':'Já estão em ordem');dirty()}],['Vitrine 3D liga/desliga','Visual',()=>$('#bVit').click()],['Ajustar zoom','Visual',()=>$('#zf').click()],['Mostrar / ocultar guias de margem','Visual',()=>$('#gSafe').click()],['Mostrar / ocultar sangria','Visual',()=>$('#gBleed').click()]];
  seq().forEach(s=>A.push(['Ir para: '+s.name,'Página',()=>{cur=s.key;selCard=selExtra=selImg=null;dirty()}]));
  presets.forEach(p=>A.push(['Aplicar preset: '+p.name,'Preset',()=>{const el=document.querySelector('[data-p="'+p.id+'"]');el&&el.click()}]));return A}
 function cmdRender(){const q=$('#cmdIn').value.toLowerCase().trim();cmdList=cmdItems().filter(i=>!q||i[0].toLowerCase().includes(q));cmdSel=Math.min(cmdSel,Math.max(0,cmdList.length-1));

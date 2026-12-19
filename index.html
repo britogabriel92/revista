@@ -315,7 +315,7 @@ const DEF5X3={autoFill:true,autoBg:true,autoBar:true,capFont:8,capMinH:5,cols:3,
  qrOn:true,qrW:10,qrH:10,gapCardQr:2,qrBg:'#ffffff',
  gapX:9,gapY:8,hAlign:'center',vAlign:'top',
  mTop:6,mLeft:10,mRight:10,mBottom:3,
- tabOn:true,tabGap:2,tabMaxH:16,footerOn:true,footerH:12,footerBg:'#FFF200',footerText:'MANAUS',footerColor:'#000000',footerFont:15,
+ tabOn:true,tabGap:2,tabMaxH:13,footerOn:true,footerH:12,footerBg:'#FFF200',footerText:'MANAUS',footerColor:'#000000',footerFont:15,
  pageBg:'#26247B'};
 let S={book:{w:200,h:273,bleed:3,marks:10},layout:null,activePreset:null,mioloMin:1,
  pages:{capa:{},versoCapa:{},versoContra:{},contra:{},miolo:[{}]},cards:{}};
@@ -420,11 +420,11 @@ const letterOf=n=>{const c=String(n||'').trim().normalize('NFD').replace(/[\u030
 function tabLetters(L){const per=L.cols*L.rows,set=new Set();S.pages.miolo.forEach((pg,i)=>{const vis=per-(pg.removed||0);for(let j=0;j<vis;j++){const c=S.cards[i*per+j],l=c&&letterOf(c.name);if(l)set.add(l)}});return[...set].sort()}
 function tabItems(key,L,B,pg,items){
  if(L.tabOn===false)return;const i=+key.slice(6),right=i%2===0,gap=L.tabGap??2,m=right?L.mRight:L.mLeft,w=Math.min(10,m-gap);if(w<3)return;
- const letters=tabLetters(L);if(!letters.length)return;const sb=safeBox(L,B),per=L.cols*L.rows,vis=per-(pg.removed||0),H=Math.min(L.tabMaxH??16,Math.floor(sb.h/letters.length*2)/2),hh=H-.6,seen={};
+ const letters=tabLetters(L);if(!letters.length)return;const sb=safeBox(L,B),per=L.cols*L.rows,vis=per-(pg.removed||0),H=Math.min(L.tabMaxH??13,Math.floor(sb.h/letters.length*2)/2),hh=H-.6,seen={};
  for(let j=0;j<vis;j++){const gi=i*per+j,cd=S.cards[gi]||{},l=letterOf(cd.name);if(!l||seen[l])continue;seen[l]=1;
   const k=letters.indexOf(l),y=sb.y+k*H,bc=barCols(key,cd),r=Math.min(1.8,w/2),x=right?B.w-w:-B.bleed,tw=w+B.bleed,rr=right?[r,0,0,r]:[0,r,r,0];
   items.push({t:'rect',x:right?B.w-w:-B.bleed,y,w:tw,h:hh,fill:bc.bg,r:rr});
-  const sz=Math.min(18,.55*hh/(.3528*.716)),cx=right?B.w-w/2:w/2;
+  const sz=Math.min(16,.46*hh/(.3528*.716)),cx=right?B.w-w*.62:w*.62;
   items.push({t:'text',text:l,x:cx,y:y+hh/2+.716*sz*25.4/72/2,size:sz,fill:bc.fg,align:'c'})}}
 function layoutPage(key,o={}){
  const B=S.book,W=B.w,H=B.h,b=B.bleed,pg=getPg(key),isM=key.startsWith('miolo:'),L=isM?S.layout:null;

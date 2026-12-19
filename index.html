@@ -295,6 +295,7 @@ input[type=checkbox]:checked{box-shadow:inset 0 2px 4px rgba(0,20,80,.5),0 0 12p
 <dialog id="dlg"><div id="dlgBody"></div><div style="text-align:right;margin-top:12px"><button id="dlgX">Fechar</button></div></dialog>
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="vendor/flip-src.js"></script>
+<script src="vendor/qrcode.js"></script>
 <script>
 "use strict";
 /* ============ utilidades ============ */
@@ -421,14 +422,22 @@ function freeRects(key){const L=S.layout,pg=getPg(key),per=L.cols*L.rows,free=pe
  return res}
 /* regra: cards em ordem alfabética (segmento, depois empresa), só nas posições visíveis das páginas */
 const naz=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-function sortCards(){const L=S.layout;if(!L||L.sortOn===false)return false;const per=L.cols*L.rows,pos=[];
- S.pages.miolo.forEach((pg,i)=>{for(let j=0;j<per-(pg.removed||0);j++)pos.push(i*per+j)});
- const items=pos.map(p=>S.cards[p]).filter(c=>c&&(c.cat||c.name)),rest=pos.map(p=>S.cards[p]).filter(c=>c&&!(c.cat||c.name));
- const cmp=(a,b)=>naz(a.cat).localeCompare(naz(b.cat))||naz(a.name).localeCompare(naz(b.name));
- const cur0=S.cards[selCard];items.sort(cmp);const all=[...items,...rest],old=pos.map(p=>S.cards[p]);
- if(all.every((c,k)=>c===old[k]))return false;
- pos.forEach(p=>delete S.cards[p]);all.forEach((c,k)=>{S.cards[pos[k]]=c});
- if(cur0){const k=all.indexOf(cur0);if(k>=0)selCard=pos[k]}return true}
+function sortCards(){const L=S.layout;if(!L||L.sortOn===false)return false;const per=L.cols*L.rows,np=S.pages.miolo.length;
+ const all=[];S.pages.miolo.forEach((pg,i)=>{for(let j=0;j<per-(pg.removed||0);j++){const c=S.cards[i*per+j];if(c)all.push(c)}});
+ const named=all.filter(c=>c.cat||c.name),loose=all.filter(c=>!(c.cat||c.name)&&(c.logo||c.wa||c.fb||c.ig||c.addr));
+ if(!named.length)return false;
+ const key=c=>naz(c.cat||c.name),cmp=(a,b)=>key(a).localeCompare(key(b))||naz(a.name).localeCompare(naz(b.name));
+ const cur0=S.cards[selCard];named.sort(cmp);
+ // regra: nunca duas letras na mesma página — a letra nova abre página nova e a sobra fica em branco
+ const plan=[];let last=null;for(const c of[...named,...loose]){const l=named.includes(c)?letterOf(c.cat||c.name):'';if(!plan.length||l!==last||plan[plan.length-1].length>=per){plan.push([]);last=l}plan[plan.length-1].push(c)}
+ const before=JSON.stringify([Object.keys(S.cards).map(k=>[k,S.cards[k]&&S.cards[k].slug||S.cards[k].name]),S.pages.miolo.map(p=>p.removed||0)]);
+ for(const k of Object.keys(S.cards))delete S.cards[k];
+ plan.forEach((pc,i)=>pc.forEach((c,j)=>{S.cards[i*per+j]=c}));
+ while(S.pages.miolo.length<plan.length)S.pages.miolo.push({});
+ S.pages.miolo.forEach((pg,i)=>{const n=i<plan.length?plan[i].length:0;pg.removed=per-n});
+ S.mioloMin=S.pages.miolo.length;
+ if(cur0){for(const k of Object.keys(S.cards))if(S.cards[k]===cur0)selCard=+k}
+ return before!==JSON.stringify([Object.keys(S.cards).map(k=>[k,S.cards[k]&&S.cards[k].slug||S.cards[k].name]),S.pages.miolo.map(p=>p.removed||0)])||np!==S.pages.miolo.length}
 /* selo de letra (índice lateral): letra = 1ª letra da empresa; cada letra nova desce um bloco */
 const letterOf=n=>{const c=String(n||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').charAt(0).toUpperCase();return c>='A'&&c<='Z'?c:(c?'#':'')};
 function tabLetters(L){const per=L.cols*L.rows,set=new Set();S.pages.miolo.forEach((pg,i)=>{const vis=per-(pg.removed||0);for(let j=0;j<vis;j++){const c=S.cards[i*per+j],l=c&&letterOf(c.cat||c.name);if(l)set.add(l)}});return[...set].sort()}
@@ -440,6 +449,12 @@ function tabItems(key,L,B,pg,items){
   items.push({t:'rect',x:right?B.w-w:-B.bleed,y,w:tw,h:hh,fill:bc.bg,r:rr});
   const sz=Math.min(16,.46*hh/(.3528*.716)),cx=right?B.w-w*.62:w*.62;
   items.push({t:'text',text:l,x:cx,y:y+hh/2+.716*sz*25.4/72/2,size:sz,fill:bc.fg,align:'c'})}}
+const QR_BASE='https://britogabriel92.github.io/revista/landing.html?c=';
+const qrCache=new Map();
+function qrMatrix(url){if(qrCache.has(url))return qrCache.get(url);const q=qrcode(0,'L');q.addData(url);q.make();const n=q.getModuleCount(),m=[];for(let r=0;r<n;r++){m.push([]);for(let c=0;c<n;c++)m[r].push(q.isDark(r,c))}qrCache.set(url,m);return m}
+// módulos pretos viram retângulos (corridas horizontais), centralizados na área branca do QR
+function qrRects(url,x,y,w,h){const m=qrMatrix(url),n=m.length,pad=.8,s=Math.min(w-2*pad,h-2*pad)/n,ox=x+(w-s*n)/2,oy=y+(h-s*n)/2,out=[];
+ for(let r=0;r<n;r++){let c=0;while(c<n){if(m[r][c]){let e=c;while(e<n&&m[r][e])e++;out.push({t:'rect',x:ox+c*s,y:oy+r*s,w:(e-c)*s,h:s,fill:'#000000'});c=e}else c++}}return out}
 function layoutPage(key,o={}){
  const B=S.book,W=B.w,H=B.h,b=B.bleed,pg=getPg(key),isM=key.startsWith('miolo:'),L=isM?S.layout:null;
  const items=[],slots=[],bg=pageBgOf(key);
@@ -460,7 +475,7 @@ function layoutPage(key,o={}){
     const tx=cd.barText!=null?cd.barText:L.barText;
     if(tx&&!o.light){let sz=L.barFont;const mw=L.cardW+2*ov-2,w=textW(tx,sz);if(w>mw)sz*=mw/w;
      items.push({t:'text',text:tx,x:x+L.cardW/2,y:by+L.barH/2+.716*sz*25.4/72/2,size:sz,fill:bc.fg,align:'c'})}}
-   if(L.qrOn)items.push({t:'rect',x:x+L.cardW/2-L.qrW/2,y:y+L.cardH+L.gapCardQr,w:L.qrW,h:L.qrH,fill:L.qrBg})
+   if(L.qrOn){const qx=x+L.cardW/2-L.qrW/2,qy=y+L.cardH+L.gapCardQr;items.push({t:'rect',x:qx,y:qy,w:L.qrW,h:L.qrH,fill:L.qrBg});if(cd.qid&&!o.light)items.push(...qrRects(QR_BASE+cd.qid,qx,qy,L.qrW,L.qrH))}
   }
   // imagens com legenda ocupando exatamente a área de cards+QR removidos
   validImgs(pg,L).forEach(m=>{

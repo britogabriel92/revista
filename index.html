@@ -263,9 +263,9 @@ const FAMS=[['Ciano',[[100,0,0,0],[80,10,0,10],[100,20,0,30],[60,0,10,0],[100,40
 // ordem rotativa: vizinhas sempre de famílias bem distintas; a cada volta muda a variação
 const ORDER=['Azul','Laranja','Preto','Verde','Magenta','Amarelo','Ciano','Vermelho'];
 function autoColor(i){const f=FAMS.find(x=>x.n===ORDER[i%8]);return f.vs[(Math.floor(i/8)+(i%8)*2)%5].hex}
-// regra: página sem cards com texto (só texto ou texto+imagem) = branca; cards ou só imagens = cor automática
+// regra: sem cards = branca (vazia, texto ou texto+imagem); cor automática só com cards ou com imagens sem texto
 function pageBgOf(key){const pg=getPg(key);if(pg.bg)return pg.bg;
- if(key.startsWith('miolo:')&&S.layout){const per=S.layout.cols*S.layout.rows;if((pg.removed||0)>=per&&(pg.extras||[]).some(e=>e.type==='text'))return'#ffffff';return S.layout.autoBg?autoColor(+key.slice(6)):S.layout.pageBg}return'#ffffff'}
+ if(key.startsWith('miolo:')&&S.layout){const per=S.layout.cols*S.layout.rows;if((pg.removed||0)>=per){const hasImg=(pg.imgs&&pg.imgs.length)||(pg.extras||[]).some(e=>e.type==='img'&&e.src);if(!hasImg||(pg.extras||[]).some(e=>e.type==='text'))return'#ffffff'}return S.layout.autoBg?autoColor(+key.slice(6)):S.layout.pageBg}return'#ffffff'}
 const lum=hx=>{hx=hx.replace('#','');const[r,g,b]=[0,2,4].map(i=>parseInt(hx.substr(i,2),16));return(.299*r+.587*g+.114*b)/255};
 const contrast=hx=>lum(hx)>.6?'#000000':'#ffffff';
 function hsOf(hx){hx=hx.replace('#','');const[r,g,b]=[0,2,4].map(i=>parseInt(hx.substr(i,2),16)/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let hh=0;

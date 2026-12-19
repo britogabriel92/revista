@@ -421,11 +421,11 @@ function freeRects(key){const L=S.layout,pg=getPg(key),per=L.cols*L.rows,free=pe
  return res}
 /* selo de letra (índice lateral): letra = 1ª letra da empresa; cada letra nova desce um bloco */
 const letterOf=n=>{const c=String(n||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').charAt(0).toUpperCase();return c>='A'&&c<='Z'?c:(c?'#':'')};
-function tabLetters(L){const per=L.cols*L.rows,set=new Set();S.pages.miolo.forEach((pg,i)=>{const vis=per-(pg.removed||0);for(let j=0;j<vis;j++){const c=S.cards[i*per+j],l=c&&letterOf(c.name);if(l)set.add(l)}});return[...set].sort()}
+function tabLetters(L){const per=L.cols*L.rows,set=new Set();S.pages.miolo.forEach((pg,i)=>{const vis=per-(pg.removed||0);for(let j=0;j<vis;j++){const c=S.cards[i*per+j],l=c&&letterOf(c.cat||c.name);if(l)set.add(l)}});return[...set].sort()}
 function tabItems(key,L,B,pg,items){
  if(L.tabOn===false)return;const i=+key.slice(6),right=i%2===0,gap=L.tabGap??2,m=right?L.mRight:L.mLeft,w=Math.min(10,m-gap);if(w<3)return;
  const letters=tabLetters(L);if(!letters.length)return;const sb=safeBox(L,B),per=L.cols*L.rows,vis=per-(pg.removed||0),H=Math.min(L.tabMaxH??13,Math.floor(sb.h/letters.length*2)/2),hh=H-.6,seen={};
- for(let j=0;j<vis;j++){const gi=i*per+j,cd=S.cards[gi]||{},l=letterOf(cd.name);if(!l||seen[l])continue;seen[l]=1;
+ for(let j=0;j<vis;j++){const gi=i*per+j,cd=S.cards[gi]||{},l=letterOf(cd.cat||cd.name);if(!l||seen[l])continue;seen[l]=1;
   const k=letters.indexOf(l),y=sb.y+k*H,bc=barCols(key,cd),r=Math.min(1.8,w/2),x=right?B.w-w:-B.bleed,tw=w+B.bleed,rr=right?[r,0,0,r]:[0,r,r,0];
   items.push({t:'rect',x:right?B.w-w:-B.bleed,y,w:tw,h:hh,fill:bc.bg,r:rr});
   const sz=Math.min(16,.46*hh/(.3528*.716)),cx=right?B.w-w*.62:w*.62;
@@ -581,6 +581,7 @@ var buildInsp=function(){const el=$('#insp');let h='';
   <div class="f t"><label>Cor da faixa</label><span><input type="color" id="iBar" value="${barCols(cur,cd).bg}"> <button class="sm" id="iBarR">padrão</button></span></div>
   <div class="f t"><label>Texto faixa</label><input type="text" id="iTx" value="${esc(cd.barText!=null?cd.barText:'')}" placeholder="${esc(S.layout.barText)}"></div>
   <div class="f t"><label>Logo</label><span><button class="sm" id="iLogo">Enviar</button> <button class="sm" id="iLogoX">remover</button></span></div>
+  <div class="f t"><label>Segmento (letra do selo)</label><input type="text" data-c="cat" value="${esc(cd.cat||'')}"></div>
   <div class="f t"><label>Empresa</label><input type="text" data-c="name" value="${esc(cd.name||'')}"></div>
   <div class="f t"><label>WhatsApp</label><input type="text" data-c="wa" placeholder="92 9xxxx-xxxx" value="${esc(cd.wa||'')}"></div>
   <div class="f t"><label>Facebook</label><input type="text" data-c="fb" value="${esc(cd.fb||'')}"></div>
@@ -675,7 +676,7 @@ $('#bAddImg').onclick=ev=>{ev.stopPropagation();document.getElementById('imgMenu
 $('#bAddM').onclick=()=>{S.mioloMin++;ensureMiolo();cur='miolo:'+(S.mioloMin-1);dirty()};
 function mioloHasContent(i){const pg=S.pages.miolo[i]||{},L=S.layout,per=L?L.cols*L.rows:0;
  if(pg.bg||pg.art||pg.removed||(pg.imgs&&pg.imgs.length)||(pg.extras&&pg.extras.length))return true;
- for(let j=0;j<per;j++){const c=S.cards[i*per+j];if(c&&(c.logo||c.name||c.barText||c.bg||c.barBg||c.wa||c.fb||c.ig||c.addr))return true}return false}
+ for(let j=0;j<per;j++){const c=S.cards[i*per+j];if(c&&(c.logo||c.name||c.cat||c.barText||c.bg||c.barBg||c.wa||c.fb||c.ig||c.addr))return true}return false}
 $('#bDelM').onclick=()=>{if(S.mioloMin>1){if(mioloHasContent(S.mioloMin-1)&&!confirm('O '+seq().find(s=>s.key==='miolo:'+(S.mioloMin-1)).name+' tem conteúdo (logos, textos, imagens ou ajustes).\n\nExcluir mesmo assim?'))return;S.mioloMin--;S.pages.miolo.length=S.mioloMin;if(cur.startsWith('miolo:')&&+cur.slice(6)>=S.mioloMin)cur='miolo:'+(S.mioloMin-1);dirty()}};
 
 /* ============ ciclo de render ============ */

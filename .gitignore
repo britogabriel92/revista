@@ -2,3 +2,8 @@ vendor/node_modules/
 vendor/package.json
 vendor/package-lock.json
 .claude/
+empresas/
+projeto-*.json
+*.pdf
+*.cdr
+QR CODES/

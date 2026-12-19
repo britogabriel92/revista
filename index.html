@@ -72,7 +72,7 @@ dialog::backdrop{background:rgba(20,60,120,.3);backdrop-filter:blur(4px)}
   <section class="c glass">
    <div id="tb">
     <button class="sm" id="zo">−</button><span id="zl">100%</span><button class="sm" id="zi">+</button><button class="sm" id="zf">Ajustar</button>
-    <label><input type="checkbox" id="gSafe" checked>Margens</label>
+    <label><input type="checkbox" id="gSafe">Margens</label>
     <label><input type="checkbox" id="gBleed" checked>Sangria</label>
     <label><input type="checkbox" id="gGrid">Cotas</label>
     <span style="margin-left:auto;color:var(--mut)" id="pgName"></span>
@@ -217,13 +217,14 @@ function extraWarn(key){const pg=getPg(key),w=[];if(!key.startsWith('miolo:')||!
   if(info.cells.some(c=>e.x<c.x+c.w+g&&e.x+e.w>c.x-g&&e.y<c.y+c.h+g&&e.y+e.h>c.y-g))w.push('Item extra encosta em card/QR')});return[...new Set(w)]}
 
 /* ============ preview ============ */
-let showSafe=true,showBleed=true,showGrid=false;
+let showSafe=false,showBleed=true,showGrid=false;
 function renderPreview(){
  const B=S.book,st=$('#stage'),{items,slots,info}=layoutPage(cur),pad=showBleed?B.bleed+1:0,vx=-pad,vy=-pad,vw=B.w+2*pad,vh=B.h+2*pad;
  const px=Math.min((st.clientWidth-40)/vw,(st.clientHeight-40)/vh)*zoom;
  let o=itemsSvg(items);
  o+=`<g pointer-events="none" fill="none" stroke-width=".25">`;
- if(showBleed)o+=`<rect x="${-B.bleed}" y="${-B.bleed}" width="${B.w+2*B.bleed}" height="${B.h+2*B.bleed}" stroke="#e91e63" stroke-dasharray="1 1"/><rect x="0" y="0" width="${B.w}" height="${B.h}" stroke="#000" stroke-opacity=".5"/>`;
+ if(showBleed){const k=B.bleed,bd=`M${-k} ${-k}H${B.w+k}V${B.h+k}H${-k}Z`,td=`M0 0H${B.w}V${B.h}H0Z`;
+  o+=`<clipPath id="cb"><path clip-rule="evenodd" d="${bd}${td}"/></clipPath><g clip-path="url(#cb)" stroke="#1e5bff" stroke-width=".3" stroke-dasharray="1.4 .9"><path d="${bd}"/><path d="${td}"/></g>`}
  if(info.safe&&showSafe)o+=`<rect x="${info.safe.x}" y="${info.safe.y}" width="${info.safe.w}" height="${info.safe.h}" stroke="#00e5ff" stroke-dasharray="1.5 1"/>`;
  if(showGrid)slots.forEach(s=>o+=`<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" stroke="#00e5ff" stroke-width=".15"/><text x="${s.x+1}" y="${s.y+3}" font-size="2.4" fill="#00e5ff" stroke="none">${r2(s.w)}×${r2(s.h)}</text>`);
  o+=`</g>`;

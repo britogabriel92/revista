@@ -109,17 +109,17 @@ function rrPath(x,y,w,h,r,tx=0,ty=0,s=1){const[a,b,c,d]=r,k=.5523,f=v=>+v.toFixe
 
 /* ============ estado ============ */
 const DEF5X3={cols:3,rows:5,cardW:50,cardH:32,cardRadius:3,logoPad:1.5,cardBg:'#ffffff',
- barOn:true,barH:5,barOverhang:2,barBg:'#FFF200',barColor:'#000000',barFont:7,barText:'MANAUS / TABATINGA / MANAUS',
+ barOn:true,barH:5,barOverhang:2,barBg:'#FFF200',barColor:'#000000',barFont:7,barText:'MANAUS',
  qrOn:true,qrW:10,qrH:10,gapCardQr:2,qrBg:'#ffffff',
  gapX:13,gapY:8,hAlign:'center',vAlign:'top',
  mTop:6,mLeft:10,mRight:10,mBottom:3,
- footerOn:true,footerH:12,footerBg:'#FFF200',footerText:'MANAUS / TABATINGA / MANAUS',footerColor:'#000000',footerFont:15,
+ footerOn:true,footerH:12,footerBg:'#FFF200',footerText:'MANAUS',footerColor:'#000000',footerFont:15,
  pageBg:'#26247B'};
 let S={book:{w:200,h:273,bleed:3,marks:10},layout:null,activePreset:null,mioloMin:1,
  pages:{capa:{},versoCapa:{},versoContra:{},contra:{},miolo:[{}]},cards:{}};
-let presets;try{presets=JSON.parse(localStorage.getItem('rev_presets')||'null')}catch(e){}
+let presets;try{presets=JSON.parse(localStorage.getItem('rev_presets2')||'null')}catch(e){}
 presets=presets||[{id:'p1',name:'MIOLO 5X3',cfg:{...DEF5X3}}];
-const savePresets=()=>{try{localStorage.setItem('rev_presets',JSON.stringify(presets))}catch(e){toast('Sem armazenamento local: preset só nesta sessão')}};
+const savePresets=()=>{try{localStorage.setItem('rev_presets2',JSON.stringify(presets))}catch(e){toast('Sem armazenamento local: preset só nesta sessão')}};
 let cur='miolo:0', selCard=null, selExtra=null, zoom=1;
 const MIN_GAP=1;
 
@@ -289,6 +289,12 @@ function buildInsp(){const el=$('#insp');let h='';
   <div class="f t"><label>Cor da faixa</label><span><input type="color" id="iBar" value="${cd.barBg||S.layout.barBg}"> <button class="sm" id="iBarR">padrão</button></span></div>
   <div class="f t"><label>Texto faixa</label><input type="text" id="iTx" value="${esc(cd.barText!=null?cd.barText:'')}" placeholder="${esc(S.layout.barText)}"></div>
   <div class="f t"><label>Logo</label><span><button class="sm" id="iLogo">Enviar</button> <button class="sm" id="iLogoX">remover</button></span></div>
+  <div class="f t"><label>Empresa</label><input type="text" data-c="name" value="${esc(cd.name||'')}"></div>
+  <div class="f t"><label>WhatsApp</label><input type="text" data-c="wa" placeholder="92 9xxxx-xxxx" value="${esc(cd.wa||'')}"></div>
+  <div class="f t"><label>Facebook</label><input type="text" data-c="fb" value="${esc(cd.fb||'')}"></div>
+  <div class="f t"><label>Instagram</label><input type="text" data-c="ig" placeholder="@usuario" value="${esc(cd.ig||'')}"></div>
+  <div class="f t"><label>Endereço</label><input type="text" data-c="addr" placeholder="Rua, nº - Bairro, Manaus - AM" value="${esc(cd.addr||'')}"></div>
+  <button class="sm" id="iPage">Abrir página do QR</button>
   <p class="hint">Logo centralizada na área sem a faixa, sempre proporcional.</p></div></details>`}
  else if(selExtra){const e=getPg(cur).extras.find(x=>x.id===selExtra);if(e){
   const n=(k,l)=>`<div class="f t"><label>${l}</label><input type="number" step=".5" data-e="${k}" value="${e[k]}"></div>`;
@@ -305,11 +311,14 @@ function buildInsp(){const el=$('#insp');let h='';
 $('#insp').addEventListener('input',e=>{const t=e.target;
  if(t.id==='iBg'||t.id==='iBar'||t.id==='iTx'){const cd=S.cards[selCard]||(S.cards[selCard]={});if(t.id==='iBg')cd.bg=t.value;if(t.id==='iBar')cd.barBg=t.value;if(t.id==='iTx')cd.barText=t.value;dirty(true)}
  else if(t.id==='pBg'){getPg(cur).bg=t.value;dirty(true)}
+ else if(t.dataset.c){(S.cards[selCard]||(S.cards[selCard]={}))[t.dataset.c]=t.value;dirty(true)}
  else if(t.dataset.e){const x=getPg(cur).extras.find(q=>q.id===selExtra);x[t.dataset.e]=t.type==='number'?parseFloat(t.value)||0:t.value;clampExtra(x);dirty(true)}});
 $('#insp').addEventListener('change',e=>{if(e.target.id==='pArtM'){getPg(cur).artMode=e.target.value;dirty()}});
 $('#insp').addEventListener('click',e=>{const id=e.target.id,pg=getPg(cur);
  if(id==='iBgR'){delete (S.cards[selCard]||{}).bg}else if(id==='iBarR'){delete (S.cards[selCard]||{}).barBg}
- else if(id==='iLogo'){const k=selCard;return pickImage(im=>{const cd=S.cards[k]||(S.cards[k]={});cd.logo=im.src;cd.lw=im.w;cd.lh=im.h;dirty()})}
+ else if(id==='iLogo'){const k=selCard;return pickImage(im=>{const cd=S.cards[k]||(S.cards[k]={});cd.logo=im.src;cd.lw=im.w;cd.lh=im.h;delete cd.logoUrl;dirty()})}
+ else if(id==='iPage'){const cd=S.cards[selCard]||{};const d={name:cd.name||'Empresa',bg:cd.bg||S.layout.cardBg,wa:cd.wa||'',fb:cd.fb||'',ig:cd.ig||'',addr:cd.addr||'',logo:cd.logoUrl||''};
+  window.open(new URL('landing.html',location.href).href+'?d='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(d))))),'_blank');return}
  else if(id==='iLogoX'){const cd=S.cards[selCard];if(cd){delete cd.logo}}
  else if(id==='pBgR'){delete pg.bg}
  else if(id==='pBgAll'){const c=$('#pBg').value;seq().forEach(s=>getPg(s.key).bg=c)}
@@ -354,7 +363,7 @@ addEventListener('resize',()=>dirty(true));
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('revista',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=rej})}
 async function persist(){try{const d=await idb();d.transaction('k','readwrite').objectStore('k').put(JSON.stringify(S),'proj')}catch(e){}}
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
-function loadState(j){const o=typeof j==='string'?JSON.parse(j):j;S=Object.assign(S,o);S.layout=o.layout?{...DEF5X3,...o.layout}:null;ensureMiolo();cur='miolo:0';selCard=selExtra=null;ctrlsFor=null}
+function loadState(j){const o=typeof j==='string'?JSON.parse(j):j;S=Object.assign(S,o);S.layout=o.layout?{...DEF5X3,...o.layout}:null;if(S.layout)for(const k of['barText','footerText'])if(/TABATINGA/.test(S.layout[k]))S.layout[k]='MANAUS';ensureMiolo();cur='miolo:0';selCard=selExtra=null;ctrlsFor=null}
 $('#bSave').onclick=()=>download(new Blob([JSON.stringify(S)],{type:'application/json'}),'revista-projeto.json');
 $('#bOpen').onclick=()=>$('#fOpen').click();
 $('#fOpen').onchange=async e=>{if(e.target.files[0]){loadState(await e.target.files[0].text());dirty();toast('Projeto aberto')}};
@@ -450,7 +459,10 @@ addEventListener('keydown',e=>{if(!pf)return;if(e.key==='ArrowRight')pf.flipNext
 <\/script></body></html>`}
 
 /* ============ início ============ */
-(async()=>{const saved=await restore();if(saved){try{loadState(saved)}catch(e){}}ensureMiolo();dirty()})();
+async function seedLive(){try{const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src='assets/academia-live.png'});
+ const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);
+ S.cards[0]={name:'Academia Live',logo:c.toDataURL('image/png'),lw:im.width,lh:im.height,logoUrl:'assets/academia-live.png'}}catch(e){}}
+(async()=>{const saved=await restore();if(saved){try{loadState(saved)}catch(e){}}else await seedLive();ensureMiolo();dirty()})();
 </script>
 </body>
 </html>

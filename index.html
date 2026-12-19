@@ -682,6 +682,7 @@ $('#insp').addEventListener('click',e=>{const id=e.target.id,pg=getPg(cur);
  if(id==='iBgR'){delete (S.cards[selCard]||{}).bg}else if(id==='iBarR'){delete (S.cards[selCard]||{}).barBg}
  else if(id==='iLogo'){const k=selCard;return pickImage(im=>{const cd=S.cards[k]||(S.cards[k]={});cd.logo=im.src;cd.lw=im.w;cd.lh=im.h;delete cd.logoUrl;dirty()})}
  else if(id==='iPage'){const cd=S.cards[selCard]||{};const d={name:cd.name||'Empresa',bg:cd.bg||S.layout.cardBg,wa:cd.wa||'',fb:cd.fb||'',ig:cd.ig||'',addr:cd.addr||'',logo:cd.logoUrl||''};
+  if(cd.qid){window.open(QR_BASE+cd.qid,'_blank');return}
   window.open(new URL('landing.html',location.href).href+'?d='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(d))))),'_blank');return}
  else if(id==='iLogoX'){const cd=S.cards[selCard];if(cd){delete cd.logo}}
  else if(e.target.dataset.sw){pg.bg=e.target.dataset.sw}

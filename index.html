@@ -165,8 +165,23 @@ function setCfg(key,v){const L=S.layout,snap={...L};apply(L,key,v);if(!validate(
   Object.assign(L,snap);apply(L,key,r2(lo));if(!validate(L).length){toast('Limite: margem de segurança / espaçamento mínimo');return}}
  Object.assign(L,snap);toast('Não cabe: limite de margem de segurança / tamanho mínimo')}
 /* ============ layout → lista de desenhos (mm) ============ */
-const PAL=['#26247B','#ED1C24','#006A31','#F05422','#662C91','#00A771','#894F11','#000000','#58595B','#501E08'];
-function autoColor(i){if(i<PAL.length)return PAL[i];const hh=(i*137.508)%360,s=.65,l=.36,f=n=>{const k=(n+hh/30)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))))};return'#'+[f(0),f(8),f(4)].map(v=>v.toString(16).padStart(2,'0')).join('')}
+/* paleta CMYK: 8 famílias × 5 variações. Preview usa conversão aproximada; o PDF sai em CMYK exato */
+const CMYKMAP={};
+const INK=[[0,174,239],[236,0,140],[255,242,0],[35,31,32]];
+function cmykHex(c,m,y,k){const a=[c,m,y,k].map(v=>v/100);const ch=i=>Math.round(255*a.reduce((p,x,j)=>p*(1-x*(1-INK[j][i]/255)),1));
+ const hx='#'+[0,1,2].map(i=>ch(i).toString(16).padStart(2,'0')).join('').toUpperCase();CMYKMAP[hx]=[c,m,y,k];return hx}
+const FAMS=[['Ciano',[[100,0,0,0],[80,10,0,10],[100,20,0,30],[60,0,10,0],[100,40,10,50]]],
+ ['Magenta',[[0,100,0,0],[0,90,10,10],[20,100,0,20],[0,60,0,0],[40,100,20,40]]],
+ ['Amarelo',[[0,0,100,0],[0,10,100,0],[0,20,100,10],[0,0,60,0],[0,30,100,30]]],
+ ['Preto',[[0,0,0,100],[0,0,0,85],[0,0,0,70],[0,0,0,50],[0,0,0,30]]],
+ ['Azul',[[100,100,0,0],[100,85,0,30],[90,60,0,10],[70,50,0,0],[100,100,20,50]]],
+ ['Vermelho',[[0,100,100,0],[0,100,100,25],[10,100,90,10],[0,85,70,0],[0,100,100,50]]],
+ ['Verde',[[100,0,100,0],[100,0,100,35],[80,0,100,10],[60,0,80,0],[90,30,100,40]]],
+ ['Laranja',[[0,50,100,0],[0,60,100,0],[0,45,100,10],[0,35,90,0],[0,70,100,20]]]]
+ .map(([n,vs])=>({n,vs:vs.map(v=>({v,hex:cmykHex(...v)}))}));
+// ordem rotativa: vizinhas sempre de famílias bem distintas; a cada volta muda a variação
+const ORDER=['Azul','Laranja','Preto','Verde','Magenta','Amarelo','Ciano','Vermelho'];
+function autoColor(i){const f=FAMS.find(x=>x.n===ORDER[i%8]);return f.vs[(Math.floor(i/8)+(i%8)*2)%5].hex}
 function pageBgOf(key){const pg=getPg(key);if(pg.bg)return pg.bg;if(key.startsWith('miolo:')&&S.layout)return S.layout.autoBg?autoColor(+key.slice(6)):S.layout.pageBg;return'#ffffff'}
 const lum=hx=>{hx=hx.replace('#','');const[r,g,b]=[0,2,4].map(i=>parseInt(hx.substr(i,2),16));return(.299*r+.587*g+.114*b)/255};
 const contrast=hx=>lum(hx)>.6?'#000000':'#ffffff';
@@ -365,6 +380,7 @@ function buildInsp(){const el=$('#insp');let h='';
   <button class="sm" id="eDel">Excluir</button></div></details>`}}
  h+=`<details class="grp"><summary>Página: ${esc(seq().find(s=>s.key===cur)?.name||'')}</summary><div>
   <div class="f t"><label>Cor de fundo</label><span><input type="color" id="pBg" value="${pageBgOf(cur)}"> <button class="sm" id="pBgR">padrão</button> <button class="sm" id="pBgAll">todas</button></span></div>
+  <div><div class="hint" style="margin:0 0 4px">Paleta CMYK (clique para escolher a cor da página):</div>${FAMS.map(f=>`<div style="display:flex;gap:4px;margin-bottom:3px;align-items:center"><span style="width:58px;font-size:11px;color:var(--mut)">${f.n}</span>${f.vs.map(x=>`<button data-sw="${x.hex}" title="C${x.v[0]} M${x.v[1]} Y${x.v[2]} K${x.v[3]}" style="width:26px;height:22px;padding:0;border-radius:6px;background:${x.hex}"></button>`).join('')}</div>`).join('')}</div>
   <div class="f t"><label>Arte de fundo</label><span><button class="sm" id="pArt">Enviar</button> <button class="sm" id="pArtX">remover</button></span></div>
   <div class="f t"><label>Arte vem com</label><select id="pArtM"><option value="bleed">sangria (${S.book.w+2*S.book.bleed}×${S.book.h+2*S.book.bleed})</option><option value="trim">tamanho final</option></select></div>
   ${cur.startsWith('miolo:')&&S.layout?`<div class="f t"><label>Cards removidos</label><span>${getPg(cur).removed||0} <button class="sm" id="cDel">Excluir último</button> <button class="sm" id="cRest">Restaurar</button></span></div>`:''}
@@ -384,6 +400,7 @@ $('#insp').addEventListener('click',e=>{const id=e.target.id,pg=getPg(cur);
  else if(id==='iPage'){const cd=S.cards[selCard]||{};const d={name:cd.name||'Empresa',bg:cd.bg||S.layout.cardBg,wa:cd.wa||'',fb:cd.fb||'',ig:cd.ig||'',addr:cd.addr||'',logo:cd.logoUrl||''};
   window.open(new URL('landing.html',location.href).href+'?d='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(d))))),'_blank');return}
  else if(id==='iLogoX'){const cd=S.cards[selCard];if(cd){delete cd.logo}}
+ else if(e.target.dataset.sw){pg.bg=e.target.dataset.sw}
  else if(id==='pBgR'){delete pg.bg}
  else if(id==='cDel'){const per=S.layout.cols*S.layout.rows;if((pg.removed||0)>=per)return toast('Todos os cards já foram removidos');pg.removed=(pg.removed||0)+1;selCard=null;toast('Último card removido — espaço livre para imagem')}
  else if(id==='cRest'){const per=S.layout.cols*S.layout.rows,rm=pg.removed||0;if(!rm)return;const j=per-rm;if(validImgs(pg,S.layout).some(m=>{const c=j%S.layout.cols,r=Math.floor(j/S.layout.cols);return c>=m.c&&c<m.c+m.cw&&r>=m.r&&r<m.r+m.rh}))return toast('Remova a imagem que ocupa esse espaço antes');pg.removed=rm-1}
@@ -469,7 +486,7 @@ function impose(n){const s=[];for(let k=0;k<n/4;k++){s.push([n-1-2*k,2*k]);s.pus
 async function buildCanoa(keys,label,normal=false){
  const{PDFDocument,StandardFonts,rgb,pushGraphicsState,popGraphicsState,rectangle,clip,endPath,moveTo,lineTo,appendBezierCurve,closePath}=PDFLib;
  const B=S.book,M=B.marks,b=B.bleed,doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.HelveticaBold);
- const SW=(normal?1:2)*B.w+2*M,SH=B.h+2*M,imgs=new Map(),col=h=>rgb(...hex2rgb(h));
+ const SW=(normal?1:2)*B.w+2*M,SH=B.h+2*M,imgs=new Map(),col=hx=>{const m=CMYKMAP[hx.toUpperCase()];if(m)return PDFLib.cmyk(m[0]/100,m[1]/100,m[2]/100,m[3]/100);const[r,g,b]=hex2rgb(hx),k=1-Math.max(r,g,b);return k>=1?PDFLib.cmyk(0,0,0,1):PDFLib.cmyk((1-r-k)/(1-k),(1-g-k)/(1-k),(1-b-k)/(1-k),k)};
  const emb=async src=>{if(!imgs.has(src)){const by=Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0));imgs.set(src,/image\/png/.test(src.slice(0,30))?await doc.embedPng(by):await doc.embedJpg(by))}return imgs.get(src)};
  const lay=keys.map(k=>k?layoutPage(k).items:[{t:'rect',x:-b,y:-b,w:B.w+2*b,h:B.h+2*b,fill:'#ffffff'}]);
  for(const [li,ri] of (normal?keys.map((_,i)=>[i,-1]):impose(keys.length))){
@@ -496,20 +513,31 @@ async function buildCanoa(keys,label,normal=false){
      pg.drawText(s,{x:(ox+it.x)*MM-(it.align==='l'?0:it.align==='r'?w:w/2),y:Hpt-(M+it.y)*MM,size:it.size,font,color:col(it.fill)})}}
    pg.pushOperators(popGraphicsState())}
   // marcas de corte + dobra
-  const k=rgb(0,0,0),ln=(a,c,d,e)=>pg.drawLine({start:{x:a*MM,y:Hpt-c*MM},end:{x:d*MM,y:Hpt-e*MM},thickness:.3,color:k}),o=b+1,e=M-1;
+  const k=PDFLib.cmyk(1,1,1,1),ln=(a,c,d,e)=>pg.drawLine({start:{x:a*MM,y:Hpt-c*MM},end:{x:d*MM,y:Hpt-e*MM},thickness:.3,color:k}),o=b+1,e=M-1;
   for(const x of[M,M+(normal?1:2)*B.w])for(const y of[M,M+B.h]){const sx=x===M?-1:1,sy=y===M?-1:1;ln(x+sx*o,y,x+sx*e,y);ln(x,y+sy*o,x,y+sy*e)}
   if(!normal)for(const y of[M,M+B.h]){const sy=y===M?-1:1;ln(M+B.w,y+sy*o,M+B.w,y+sy*e)}
   pg.drawText(`${label}${normal?" - pag. "+(li+1):" - dobra no centro"}`,{x:M*MM,y:2*MM,size:6,font,color:k})}
  return doc.save()}
 function exportWarns(keys){const w=[];keys.forEach(k=>{if(k&&k.startsWith('miolo:')){const x=extraWarn(k);if(x.length)w.push(`${seq().find(s=>s.key===k).name}: ${x.join(', ')}`)}});if(S.layout)w.push(...validate(S.layout));return w}
+function addPages(type,x){const L=S.layout,per=L?L.cols*L.rows:0,first=S.pages.miolo.length;
+ for(let i=0;i<x;i++){S.mioloMin=S.pages.miolo.length+1;ensureMiolo();const idx=S.pages.miolo.length-1,pg=S.pages.miolo[idx];
+  if(type!=='skel'&&L)pg.removed=per;
+  if(type==='text'){const sb=L?safeBox(L,S.book):{x:20,y:20,w:160,h:200};pg.extras=[{id:'e'+Date.now()+i,type:'text',x:sb.x,y:sb.y,w:sb.w,h:40,text:'Título\nEscreva o texto da página aqui',size:18,color:contrast(pageBgOf('miolo:'+idx)),align:'l'}]}}
+ cur='miolo:'+first;selCard=selExtra=selImg=null;dirty();
+ toast(type==='skel'?x+' página(s) esqueleto adicionada(s)':type==='text'?x+' página(s) de texto — edite o texto no painel':x+' página(s) de imagem — use + Imagem para preencher')}
+function needPages(n){const x=4-n%4;dlg(`<h3>Miolo não está em múltiplo de 4</h3>
+ <p>Para montar em canoa o miolo precisa ter páginas em múltiplo de 4. Ele tem <b>${n}</b> e faltam <b>${x}</b>. Adicione páginas e exporte de novo:</p>
+ <div style="display:grid;gap:8px"><button class="p" data-add="skel">+ ${x} página(s) esqueleto (só cor e cards)</button>
+ <button data-add="text">+ ${x} página(s) de texto</button><button data-add="img">+ ${x} página(s) de imagem</button></div>`,()=>{
+ $('#dlgBody').onclick=e=>{const t=e.target.dataset.add;if(t){$('#dlg').close();addPages(t,x)}}})}
 async function runExport(kind){
  const book=kind.startsWith('livro'),cover=kind.startsWith('capa'),normal=kind.endsWith('normal');
  let keys=book?seq().map(s=>s.key):cover?['capa','versoCapa','versoContra','contra']:S.pages.miolo.map((_,i)=>'miolo:'+i);const n=keys.length;
- if(!cover){const w=exportWarns(keys);if(w.length&&!confirm('Avisos:\n'+w.join('\n')+'\n\nExportar mesmo assim?'))return;if(!normal&&!book)while(keys.length%4)keys.push(null)}
+ if(!cover){const w=exportWarns(keys);if(w.length&&!confirm('Avisos:\n'+w.join('\n')+'\n\nExportar mesmo assim?'))return;if(!normal&&!book&&n%4)return needPages(n)}
  toast('Gerando PDF…');
  try{const bytes=await buildCanoa(keys,book?'LIVRO':cover?'CAPA':'MIOLO',normal);
   download(new Blob([bytes],{type:'application/pdf'}),'revista-'+(book?'livro':cover?'capa':'miolo')+(normal?'-normal':'-canoa')+'.pdf');
-  toast(keys.length>n?`Miolo: ${n} págs + ${keys.length-n} em branco (múltiplo de 4)`:'PDF gerado')}catch(e){toast('Erro: '+e.message);console.error(e)}}
+  toast('PDF gerado')}catch(e){toast('Erro: '+e.message);console.error(e)}}
 $('#bExp').onclick=()=>dlg(`<h3>Exportar PDF</h3><p class="hint">Todos com sangria e marcas de corte. Canoa = montado em folhas para grampo.</p>
  <div style="display:grid;gap:8px"><button class="p" data-x="capa-canoa">Capa — montado canoa</button><button class="p" data-x="miolo-canoa">Miolo — montado canoa</button>
  <button data-x="capa-normal">Capa — normal (páginas em sequência)</button><button data-x="miolo-normal">Miolo — normal (páginas em sequência)</button>

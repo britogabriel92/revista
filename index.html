@@ -263,9 +263,9 @@ const FAMS=[['Ciano',[[100,0,0,0],[80,10,0,10],[100,20,0,30],[60,0,10,0],[100,40
 // ordem rotativa: vizinhas sempre de famílias bem distintas; a cada volta muda a variação
 const ORDER=['Azul','Laranja','Preto','Verde','Magenta','Amarelo','Ciano','Vermelho'];
 function autoColor(i){const f=FAMS.find(x=>x.n===ORDER[i%8]);return f.vs[(Math.floor(i/8)+(i%8)*2)%5].hex}
-// regra: sem cards = branca (vazia, texto ou texto+imagem); cor automática só com cards ou com imagens sem texto
+// regra: página sem cards (vazia, texto, imagem) = branca; cor automática só com cards
 function pageBgOf(key){const pg=getPg(key);if(pg.bg)return pg.bg;
- if(key.startsWith('miolo:')&&S.layout){const per=S.layout.cols*S.layout.rows;if((pg.removed||0)>=per){const hasImg=(pg.imgs&&pg.imgs.length)||(pg.extras||[]).some(e=>e.type==='img'&&e.src);if(!hasImg||(pg.extras||[]).some(e=>e.type==='text'))return'#ffffff'}return S.layout.autoBg?autoColor(+key.slice(6)):S.layout.pageBg}return'#ffffff'}
+ if(key.startsWith('miolo:')&&S.layout){const per=S.layout.cols*S.layout.rows;if((pg.removed||0)>=per)return'#ffffff';return S.layout.autoBg?autoColor(+key.slice(6)):S.layout.pageBg}return'#ffffff'}
 const lum=hx=>{hx=hx.replace('#','');const[r,g,b]=[0,2,4].map(i=>parseInt(hx.substr(i,2),16));return(.299*r+.587*g+.114*b)/255};
 const contrast=hx=>lum(hx)>.6?'#000000':'#ffffff';
 function hsOf(hx){hx=hx.replace('#','');const[r,g,b]=[0,2,4].map(i=>parseInt(hx.substr(i,2),16)/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let hh=0;
@@ -466,7 +466,7 @@ function buildInsp(){const el=$('#insp');let h='';
   <div><div class="hint" style="margin:0 0 4px">Paleta CMYK (clique para escolher a cor da página):</div>${FAMS.map(f=>`<div style="display:flex;gap:4px;margin-bottom:3px;align-items:center"><span style="width:58px;font-size:11px;color:var(--mut)">${f.n}</span>${f.vs.map(x=>`<button data-sw="${x.hex}" title="C${x.v[0]} M${x.v[1]} Y${x.v[2]} K${x.v[3]}" style="width:26px;height:22px;padding:0;border-radius:6px;background:${x.hex}"></button>`).join('')}</div>`).join('')}</div>
   <div class="f t"><label>Arte de fundo</label><span><button class="sm" id="pArt">Enviar</button> <button class="sm" id="pArtX">remover</button></span></div>
   <div class="f t"><label>Arte vem com</label><select id="pArtM"><option value="bleed">sangria (${S.book.w+2*S.book.bleed}×${S.book.h+2*S.book.bleed})</option><option value="trim">tamanho final</option></select></div>
-  ${cur.startsWith('miolo:')&&S.layout&&pageBgOf(cur)==='#ffffff'&&!getPg(cur).bg&&(getPg(cur).extras||[]).some(e=>e.type==='text')?'<p class="hint">Página com texto sem cards: fundo branco automático.</p>':''}
+  ${cur.startsWith('miolo:')&&S.layout&&pageBgOf(cur)==='#ffffff'&&!getPg(cur).bg?'<p class="hint">Página sem cards: fundo branco automático.</p>':''}
   ${cur.startsWith('miolo:')&&S.layout?`<div class="f t"><label>Cards removidos</label><span>${getPg(cur).removed||0} <button class="sm" id="cDel">Excluir último</button> <button class="sm" id="cRest">Restaurar</button></span></div>`:''}
   <div style="display:flex;gap:6px"><button class="sm" id="xTxt">+ Texto</button><button class="sm" id="xImg">+ Imagem</button></div></div></details>`;
  el.innerHTML=h;const pgm=$('#pArtM');if(pgm)pgm.value=getPg(cur).artMode||'bleed';
@@ -617,7 +617,7 @@ function addPages(type,x){const L=S.layout,per=L?L.cols*L.rows:0,first=S.pages.m
   if(type!=='skel'&&L)pg.removed=per;
   if(type==='text'){const sb=L?safeBox(L,S.book):{x:20,y:20,w:160,h:200};pg.extras=[{id:'e'+Date.now()+i,type:'text',x:sb.x,y:sb.y,w:sb.w,h:40,text:'Título\nEscreva o texto da página aqui',size:18,color:'#000000',align:'l'}]}}
  cur='miolo:'+first;selCard=selExtra=selImg=null;dirty();
- toast(type==='skel'?x+' página(s) esqueleto adicionada(s)':type==='text'?x+' página(s) de texto (fundo branco) — edite o texto; pode incluir imagens':x+' página(s) de imagem (fundo automático) — use + Imagem para preencher')}
+ toast(type==='skel'?x+' página(s) esqueleto adicionada(s)':type==='text'?x+' página(s) de texto (fundo branco) — edite o texto; pode incluir imagens':x+' página(s) de imagem (fundo branco) — use + Imagem para preencher')}
 function needPages(n){const x=4-n%4;dlg(`<h3>Miolo não está em múltiplo de 4</h3>
  <p>Para montar em canoa o miolo precisa ter páginas em múltiplo de 4. Ele tem <b>${n}</b> e faltam <b>${x}</b>. Adicione páginas e exporte de novo:</p>
  <div style="display:grid;gap:8px"><button class="p" data-add="skel">+ ${x} página(s) esqueleto (só cor e cards)</button>

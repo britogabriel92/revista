@@ -1,0 +1,4 @@
+vendor/node_modules/
+vendor/package.json
+vendor/package-lock.json
+.claude/

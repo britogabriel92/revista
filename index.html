@@ -315,7 +315,7 @@ const DEF5X3={autoFill:true,autoBg:true,autoBar:true,capFont:8,capMinH:5,cols:3,
  qrOn:true,qrW:10,qrH:10,gapCardQr:2,qrBg:'#ffffff',
  gapX:9,gapY:8,hAlign:'center',vAlign:'top',
  mTop:6,mLeft:10,mRight:10,mBottom:3,
- footerOn:true,footerH:12,footerBg:'#FFF200',footerText:'MANAUS',footerColor:'#000000',footerFont:15,
+ tabOn:true,tabGap:2,tabMaxH:16,footerOn:true,footerH:12,footerBg:'#FFF200',footerText:'MANAUS',footerColor:'#000000',footerFont:15,
  pageBg:'#26247B'};
 let S={book:{w:200,h:273,bleed:3,marks:10},layout:null,activePreset:null,mioloMin:1,
  pages:{capa:{},versoCapa:{},versoContra:{},contra:{},miolo:[{}]},cards:{}};
@@ -415,6 +415,17 @@ function freeRects(key){const L=S.layout,pg=getPg(key),per=L.cols*L.rows,free=pe
   let good=true;for(let y=r;y<r+rh&&good;y++)for(let x=c;x<c+cw;x++)if(!ok(y*L.cols+x)){good=false;break}
   if(good)(res[cw+'x'+rh]||(res[cw+'x'+rh]=[])).push({c,r,cw,rh})}
  return res}
+/* selo de letra (índice lateral): letra = 1ª letra da empresa; cada letra nova desce um bloco */
+const letterOf=n=>{const c=String(n||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').charAt(0).toUpperCase();return c>='A'&&c<='Z'?c:(c?'#':'')};
+function tabLetters(L){const per=L.cols*L.rows,set=new Set();S.pages.miolo.forEach((pg,i)=>{const vis=per-(pg.removed||0);for(let j=0;j<vis;j++){const c=S.cards[i*per+j],l=c&&letterOf(c.name);if(l)set.add(l)}});return[...set].sort()}
+function tabItems(key,L,B,pg,items){
+ if(L.tabOn===false)return;const i=+key.slice(6),right=i%2===0,gap=L.tabGap??2,m=right?L.mRight:L.mLeft,w=Math.min(10,m-gap);if(w<3)return;
+ const letters=tabLetters(L);if(!letters.length)return;const sb=safeBox(L,B),per=L.cols*L.rows,vis=per-(pg.removed||0),H=Math.min(L.tabMaxH??16,Math.floor(sb.h/letters.length*2)/2),hh=H-.6,seen={};
+ for(let j=0;j<vis;j++){const gi=i*per+j,cd=S.cards[gi]||{},l=letterOf(cd.name);if(!l||seen[l])continue;seen[l]=1;
+  const k=letters.indexOf(l),y=sb.y+k*H,bc=barCols(key,cd),r=Math.min(1.8,w/2),x=right?B.w-w:-B.bleed,tw=w+B.bleed,rr=right?[r,0,0,r]:[0,r,r,0];
+  items.push({t:'rect',x:right?B.w-w:-B.bleed,y,w:tw,h:hh,fill:bc.bg,r:rr});
+  const sz=Math.min(18,.55*hh/(.3528*.716)),cx=right?B.w-w/2:w/2;
+  items.push({t:'text',text:l,x:cx,y:y+hh/2+.716*sz*25.4/72/2,size:sz,fill:bc.fg,align:'c'})}}
 function layoutPage(key,o={}){
  const B=S.book,W=B.w,H=B.h,b=B.bleed,pg=getPg(key),isM=key.startsWith('miolo:'),L=isM?S.layout:null;
  const items=[],slots=[],bg=pageBgOf(key);
@@ -446,6 +457,7 @@ function layoutPage(key,o={}){
    while(capH>h*.5&&lines.length>1){lines.pop();lines[lines.length-1]+='…';capH=Math.max(L.capMinH,lines.length*lhm+1.8)}
    const capBg=m.capBg||'#ffffff';
    items.push({t:'photo',id:m.id,x,y,w,h,r:cr,src:m.src,lw:m.lw,lh:m.lh,capH,capBg,fg:contrast(capBg),lines,size:sz,lhm})});
+  tabItems(key,L,B,pg,items);
   if(L.footerOn){const fbg=L.autoBar?fa:L.footerBg,ffg=L.autoBar?contrast(fa):L.footerColor;
    items.push({t:'rect',x:-b,y:H-L.footerH,w:W+2*b,h:L.footerH+b,fill:fbg});
    if(L.footerText&&!o.light)items.push({t:'text',text:L.footerText,x:W/2,y:H-L.footerH/2+.716*L.footerFont*25.4/72/2,size:L.footerFont,fill:ffg,align:'c'})}
@@ -528,6 +540,7 @@ const GROUPS=[
  ['QR Code (área)',[['qrOn','Área do QR','bool'],['qrW','Largura mm',4,40,.5],['qrH','Altura mm',4,40,.5],['gapCardQr','Card ↔ QR mm',1,15,.5],['qrBg','Cor da área','color']]],
  ['Espaçamento',[['gapX','Horizontal mm',1,60,.5],['gapY','Vertical mm',1,60,.5],['hAlign','Alinh. horiz.','sel',[['center','Centralizado'],['spread','Distribuir']]],['vAlign','Alinh. vert.','sel',[['top','Topo'],['center','Centro'],['spread','Distribuir']]]]],
  ['Margens de segurança',[['_lock','','lock'],['mTop','Topo mm',0,40,.5],['mLeft','Esquerda mm',0,40,.5],['mRight','Direita mm',0,40,.5],['mBottom','Acima rodapé mm',0,40,.5]]],
+['Selo de letra (índice lateral)',[['tabOn','Selo A, B, C… automático','bool'],['tabGap','Folga até os cards mm',0,10,.5],['tabMaxH','Altura máx. do bloco mm',6,30,.5]]],
  ['Rodapé',[['footerOn','Rodapé ativo','bool'],['footerH','Altura mm',3,40,.5],['footerBg','Cor','color'],['footerText','Texto','text'],['footerColor','Cor texto','color'],['footerFont','Fonte pt',6,40,.5]]],
  ['Legenda das imagens',[['capFont','Fonte pt',5,14,.5],['capMinH','Altura mínima mm',3,12,.5]]],
  ['Fundo',[['autoBg','Cor automática por página','bool'],['pageBg','Cor fixa (se auto off)','color']]]];

@@ -472,7 +472,7 @@ function layoutPage(key,o={}){
     items.push({t:'img',src:cd.logo,x:ax+(aw-w)/2,y:ay+(ah-h)/2,w,h})}
    if(L.barOn){const cr=L.cardRadius,by=y+L.cardH-L.barH,bc=barCols(key,cd);
     items.push({t:'rect',x:x-ov,y:by,w:L.cardW+2*ov,h:L.barH,fill:bc.bg,r:[0,0,cr,cr]});
-    const tx=cd.barText!=null?cd.barText:L.barText;
+    const tx=cd.barText!=null?cd.barText:(cd.cat?cd.cat.toUpperCase():L.barText);
     if(tx&&!o.light){let sz=L.barFont;const mw=L.cardW+2*ov-2,w=textW(tx,sz);if(w>mw)sz*=mw/w;
      items.push({t:'text',text:tx,x:x+L.cardW/2,y:by+L.barH/2+.716*sz*25.4/72/2,size:sz,fill:bc.fg,align:'c'})}}
    if(L.qrOn){const qx=x+L.cardW/2-L.qrW/2,qy=y+L.cardH+L.gapCardQr;items.push({t:'rect',x:qx,y:qy,w:L.qrW,h:L.qrH,fill:L.qrBg});if(cd.qid&&!o.light)items.push(...qrRects(QR_BASE+cd.qid,qx,qy,L.qrW,L.qrH))}
@@ -604,7 +604,7 @@ var buildInsp=function(){const el=$('#insp');let h='';
   h=`<details class="grp" open><summary>Card #${selCard+1}</summary><div>
   <div class="f t"><label>Cor do card</label><span><input type="color" id="iBg" value="${cd.bg||S.layout.cardBg}"> <button class="sm" id="iBgR">padrão</button></span></div>
   <div class="f t"><label>Cor da faixa</label><span><input type="color" id="iBar" value="${barCols(cur,cd).bg}"> <button class="sm" id="iBarR">padrão</button></span></div>
-  <div class="f t"><label>Texto faixa</label><input type="text" id="iTx" value="${esc(cd.barText!=null?cd.barText:'')}" placeholder="${esc(S.layout.barText)}"></div>
+  <div class="f t"><label>Texto faixa</label><input type="text" id="iTx" value="${esc(cd.barText!=null?cd.barText:'')}" placeholder="${esc(cd.cat?cd.cat.toUpperCase():S.layout.barText)}"></div>
   <div class="f t"><label>Logo</label><span><button class="sm" id="iLogo">Enviar</button> <button class="sm" id="iLogoX">remover</button></span></div>
   <div class="f t"><label>Segmento (letra do selo)</label><input type="text" data-c="cat" value="${esc(cd.cat||'')}"></div>
   <div class="f t"><label>Empresa</label><input type="text" data-c="name" value="${esc(cd.name||'')}"></div>

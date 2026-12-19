@@ -196,6 +196,7 @@ button.ripple{overflow:hidden}
 #stage::after{content:"";position:sticky;pointer-events:none}
 .top-glow{position:absolute;inset:0;pointer-events:none}
 #sbar{display:flex;gap:8px;align-items:center;padding:9px 14px;border-top:1px solid rgba(255,255,255,.75);background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.15));border-radius:0 0 20px 20px}
+#svChip{margin-left:auto;border:0;border-radius:99px;padding:4px 12px;font-weight:600;font-size:11px;font-family:inherit;cursor:pointer;background:#e3f6ea;color:#14663a}#svChip.wa{background:#fff3d6;color:#8a5a00}#svChip.er{background:#ffe0e0;color:#a11}
 #sbar #pgInfo{margin-left:0}#stage{border-radius:0!important}
 /* ===== GRANDE EVOLUÇÃO ===== */
 @keyframes dot{50%{box-shadow:0 0 0 7px rgba(43,200,120,0)}}
@@ -716,7 +717,43 @@ addEventListener('resize',()=>dirty(true));
 
 /* ============ persistência ============ */
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('revista',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=rej})}
-async function persist(){try{const d=await idb();d.transaction('k','readwrite').objectStore('k').put(JSON.stringify(S),'proj')}catch(e){}}
+/* salvamento automático: (1) IndexedDB a cada alteração, (2) cópias antigas rotativas, (3) pasta do disco (arquivo + backups datados) */
+const BK={h:null,perm:false,lastSnap:0,lastFile:0,err:'',at:0};
+const kget=async k=>{const d=await idb();return new Promise(r=>{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()})};
+const kput=async(k,v)=>{const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})};
+const kkeys=async pre=>{const d=await idb();return new Promise(r=>{const q=d.transaction('k').objectStore('k').getAllKeys(IDBKeyRange.bound(pre,pre+'\uffff'));q.onsuccess=()=>r(q.result||[]);q.onerror=()=>r([])})};
+const kdel=async k=>{const d=await idb();return new Promise(r=>{const t=d.transaction('k','readwrite');t.objectStore('k').delete(k);t.oncomplete=r})};
+const stamp=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+'h'+p(d.getMinutes())};
+async function fwrite(dir,name,txt){const f=await dir.getFileHandle(name,{create:true}),w=await f.createWritable();await w.write(txt);await w.close()}
+async function folderOk(ask){if(!BK.h)return false;try{let p=await BK.h.queryPermission({mode:'readwrite'});if(p!=='granted'&&ask)p=await BK.h.requestPermission({mode:'readwrite'});BK.perm=p==='granted'}catch(e){BK.perm=false}return BK.perm}
+function svStat(){const el=$('#svChip');if(!el)return;const t=BK.at?new Date(BK.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
+ let c='ok',x='Salvo '+t;
+ if(BK.err){c='er';x='Falha ao salvar — clique'}else if(!window.showDirectoryPicker){x='Salvo no navegador '+t}else if(!BK.h){c='wa';x='Salvo só no navegador — ativar backup em pasta'}else if(!BK.perm){c='wa';x='Pasta desconectada — clique'}else x='Salvo '+t+' + pasta';
+ el.className=c;el.textContent=x}
+async function persist(){
+ const now=Date.now();S.savedAt=now;let j;
+ try{j=JSON.stringify(S);await kput('proj',j);BK.err='';BK.at=now;
+  if(now-BK.lastSnap>5*60e3){BK.lastSnap=now;await kput('snap:'+now,j);const ks=await kkeys('snap:');for(const k of ks.slice(0,Math.max(0,ks.length-12)))await kdel(k)}}
+ catch(e){BK.err=String(e)}
+ try{if(BK.h&&await folderOk(false)){await fwrite(BK.h,'revista-projeto.json',j);
+  if(now-BK.lastFile>20*60e3){BK.lastFile=now;const bd=await BK.h.getDirectoryHandle('backups',{create:true});await fwrite(bd,'revista-'+stamp(now)+'.json',j);
+   const nm=[];for await(const[n]of bd.entries())if(/^revista-.*\.json$/.test(n))nm.push(n);nm.sort();for(const n of nm.slice(0,Math.max(0,nm.length-30)))await bd.removeEntry(n)}}}
+ catch(e){BK.perm=false;BK.err='pasta: '+e}
+ svStat()}
+// edições finalizadas também vão para a pasta
+async function folderEdition(id,rec){try{if(BK.h&&await folderOk(false)){const d=await BK.h.getDirectoryHandle('edicoes',{create:true});await fwrite(d,'edicao-'+id.replace(':','-')+'.json',JSON.stringify(rec))}}catch(e){}}
+async function pickFolder(){try{const h=await showDirectoryPicker({id:'revista',mode:'readwrite'});BK.h=h;await kput('dirh',h);BK.perm=true;BK.err='';await folderSync(true);toast('Backup automático ligado: '+h.name);persist()}catch(e){if(e.name!=='AbortError')toast('Não foi possível usar a pasta')}}
+// ao ligar: se a pasta tem versão mais nova que o navegador (outro PC, dados limpos), oferece carregar
+async function folderSync(silent){try{const f=await(await BK.h.getFileHandle('revista-projeto.json')).getFile(),j=await f.text(),o=JSON.parse(j),loc=await kget('proj'),lt=loc?(JSON.parse(loc).savedAt||0):0;
+ if((o.savedAt||0)>lt+1500&&(!silent||!loc||confirm('A pasta tem uma versão mais nova do projeto ('+new Date(o.savedAt).toLocaleString('pt-BR')+'). Carregar?'))){loadState(j);dirty();toast('Projeto carregado da pasta')}}catch(e){}}
+async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+ if(window.showDirectoryPicker){try{BK.h=await kget('dirh')||null}catch(e){}
+  if(BK.h){if(await folderOk(false))await folderSync(false);else{
+   // permissão só se concede com um gesto do usuário: o primeiro clique em qualquer lugar reconecta sozinho
+   const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
+ svStat()}
+addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveT);persist()}});addEventListener('pagehide',()=>{clearTimeout(saveT);persist()});
+async function restoreMenu(){const ks=(await kkeys('snap:')).reverse();dlg('<h3>Restaurar versão anterior</h3><p style="margin:0 0 10px;font-size:12px;opacity:.8">Cópias automáticas do navegador (a cada 5 min de edição). A versão atual é salva antes de restaurar.</p>'+(ks.length?ks.map(k=>'<button class="rs" data-k="'+k+'" style="display:block;width:100%;margin:4px 0">'+new Date(+k.slice(5)).toLocaleString('pt-BR')+'</button>').join(''):'<p>Nenhuma cópia ainda.</p>'),()=>{$('#dlgBody').querySelectorAll('.rs').forEach(b=>b.onclick=async()=>{await kput('snap:'+Date.now(),JSON.stringify(S));loadState(await kget(b.dataset.k));$('#dlg').close();dirty();toast('Versão restaurada')})})}
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
 function loadState(j){const _r=loadState0(j);sortCards();return _r}
 function loadState0(j){const o=typeof j==='string'?JSON.parse(j):j;S=Object.assign(S,o);S.layout=o.layout?migTab({...DEF5X3,...o.layout}):null;if(S.layout&&S.layout.cardW===50&&S.layout.barOverhang===2&&S.layout.gapX===13){Object.assign(S.layout,{cardW:54,barOverhang:0,gapX:9});S.activePreset=null}
@@ -863,7 +900,7 @@ $('#bFinal').onclick=()=>{const now=new Date();
   if((await dbAll()).some(e=>e.id===id)&&!confirm(MESES[mo]+' de '+yr+' já existe em Revistas finalizadas.\n\nSubstituir?'))return;
   $('#dlg').close();toast('Gerando edição…');busy(true,'Finalizando edição…');
   try{const pages=await renderAllPages();
-   await dbPut('ed:'+id,{id,month:mo,year:yr,pages,w:S.book.w,h:S.book.h,project:JSON.stringify(S),ts:Date.now()});
+   {const rec={id,month:mo,year:yr,pages,w:S.book.w,h:S.book.h,project:JSON.stringify(S),ts:Date.now()};await dbPut('ed:'+id,rec);folderEdition(id,rec)}
    toast('Edição de '+MESES[mo]+' de '+yr+' finalizada');
    if(confirm('Edição de '+MESES[mo]+' de '+yr+' salva em “Revistas finalizadas”.\n\nIniciar uma nova edição em branco agora?\n(Layout e presets são mantidos; cards, logos e páginas são limpos.)')){
     S.cards={};S.pages={capa:{},versoCapa:{},versoContra:{},contra:{},miolo:[{}]};S.mioloMin=1;cur='miolo:0';selCard=selExtra=selImg=null;dirty()}
@@ -896,7 +933,7 @@ $('#pPrev').onclick=()=>goPage(-1);$('#pNext').onclick=()=>goPage(1);
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test((e.target.tagName||'')))return;if(e.key==='ArrowLeft'||e.key==='PageUp')goPage(-1);if(e.key==='ArrowRight'||e.key==='PageDown')goPage(1)});
 // informações da página no topo do palco
 $('#pgName').insertAdjacentHTML('beforebegin','<span id="pgInfo"></span>');
-const sbar=document.createElement('div');sbar.id='sbar';$('#stage').after(sbar);sbar.append($('#pgName'),$('#pgInfo'));
+const sbar=document.createElement('div');sbar.id='sbar';$('#stage').after(sbar);sbar.append($('#pgName'),$('#pgInfo'));{const c=document.createElement('button');c.id='svChip';c.onclick=()=>{if(BK.err)persist();else if(!BK.h)pickFolder();else if(!BK.perm)folderOk(true).then(()=>persist());else if(confirm('Trocar a pasta de backup?'))pickFolder()};sbar.append(c)}
 const _rp=renderPreview;renderPreview=function(){_rp();const L=S.layout,pg=getPg(cur),isM=cur.startsWith('miolo:');
  $('#pgInfo').innerHTML=(isM&&L?'<b>'+L.rows+'×'+L.cols+'</b><b>card '+r2(L.cardW)+'×'+r2(L.cardH)+' mm</b><b>'+(L.cols*L.rows-(pg.removed||0))+' cards</b>':'<b>'+S.book.w+'×'+S.book.h+' mm</b>')};
 // etiqueta de tipo na lista de páginas
@@ -942,7 +979,7 @@ const _rp2=renderPreview;renderPreview=function(){_rp2();updRing()};
 const cm=document.createElement('div');cm.id='cmdk';cm.innerHTML='<div class="box"><input id="cmdIn" placeholder="Digite um comando, página ou preset…  (Esc fecha)" autocomplete="off"><ul id="cmdUl"></ul></div>';document.body.appendChild(cm);
 document.body.insertAdjacentHTML('beforeend','<div id="cmdkHint">Ctrl+K · comandos</div>');
 let cmdSel=0,cmdList=[];
-function cmdItems(){const A=[['Finalizar edição','Ação',()=>$('#bFinal').click()],['Revistas finalizadas','Ação',()=>$('#bShelf').click()],['Leitura 3D','Ação',()=>$('#bFlip').click()],['Exportar PDF…','Ação',()=>$('#bExp').click()],['Adicionar imagem','Ação',()=>$('#bAddImg').click()],['Adicionar página de miolo','Ação',()=>$('#bAddM').click()],['Salvar projeto (.json)','Ação',()=>$('#bSave').click()],['Configurar livro (tamanho, sangria)','Ação',()=>$('#bBook').click()],['Ordenar cards A–Z agora','Ação',()=>{if(S.layout)S.layout.sortOn=true;toast(sortCards()?'Cards reordenados A–Z':'Já estão em ordem');dirty()}],['Vitrine 3D liga/desliga','Visual',()=>$('#bVit').click()],['Ajustar zoom','Visual',()=>$('#zf').click()],['Mostrar / ocultar guias de margem','Visual',()=>$('#gSafe').click()],['Mostrar / ocultar sangria','Visual',()=>$('#gBleed').click()]];
+function cmdItems(){const A=[['Restaurar versão anterior…','Ação',()=>restoreMenu()],['Escolher pasta de backup automático','Ação',()=>pickFolder()],['Finalizar edição','Ação',()=>$('#bFinal').click()],['Revistas finalizadas','Ação',()=>$('#bShelf').click()],['Leitura 3D','Ação',()=>$('#bFlip').click()],['Exportar PDF…','Ação',()=>$('#bExp').click()],['Adicionar imagem','Ação',()=>$('#bAddImg').click()],['Adicionar página de miolo','Ação',()=>$('#bAddM').click()],['Salvar projeto (.json)','Ação',()=>$('#bSave').click()],['Configurar livro (tamanho, sangria)','Ação',()=>$('#bBook').click()],['Ordenar cards A–Z agora','Ação',()=>{if(S.layout)S.layout.sortOn=true;toast(sortCards()?'Cards reordenados A–Z':'Já estão em ordem');dirty()}],['Vitrine 3D liga/desliga','Visual',()=>$('#bVit').click()],['Ajustar zoom','Visual',()=>$('#zf').click()],['Mostrar / ocultar guias de margem','Visual',()=>$('#gSafe').click()],['Mostrar / ocultar sangria','Visual',()=>$('#gBleed').click()]];
  seq().forEach(s=>A.push(['Ir para: '+s.name,'Página',()=>{cur=s.key;selCard=selExtra=selImg=null;dirty()}]));
  presets.forEach(p=>A.push(['Aplicar preset: '+p.name,'Preset',()=>{const el=document.querySelector('[data-p="'+p.id+'"]');el&&el.click()}]));return A}
 function cmdRender(){const q=$('#cmdIn').value.toLowerCase().trim();cmdList=cmdItems().filter(i=>!q||i[0].toLowerCase().includes(q));cmdSel=Math.min(cmdSel,Math.max(0,cmdList.length-1));
@@ -958,7 +995,7 @@ $('#stage').addEventListener('pointermove',e=>{const s=$('#stage');if(!s.classLi
 async function seedLive(){try{const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src='assets/academia-live.png'});
  const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);
  S.cards[0]={name:'Academia Live',logo:c.toDataURL('image/png'),lw:im.width,lh:im.height,logoUrl:'assets/academia-live.png'}}catch(e){}}
-(async()=>{const saved=await restore();if(saved){try{loadState(saved)}catch(e){}}if(!S.cards[0])await seedLive();ensureMiolo();dirty()})();
+(async()=>{const saved=await restore();if(saved){try{loadState(saved)}catch(e){}}if(!S.cards[0])await seedLive();ensureMiolo();dirty();initBackup()})();
 </script>
 </body>
 </html>

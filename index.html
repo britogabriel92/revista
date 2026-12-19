@@ -516,7 +516,7 @@ function buildSeq(){$('#seq').innerHTML=seq().map((s,i)=>`<div class="pg ${s.key
 $('#seq').addEventListener('click',e=>{const p=e.target.closest('[data-k]');if(p){cur=p.dataset.k;selCard=selExtra=selImg=null;dirty()}});
 const zt=document.createElement('div');zt.id='zoomTip';document.body.appendChild(zt);
 $('#seq').addEventListener('mouseover',e=>{const p=e.target.closest('[data-k]');if(!p){zt.style.display='none';return}
- const B=S.book,{items}=layoutPage(p.dataset.k),w=330,hh=w*B.h/B.w;
+ const B=S.book,{items}=layoutPage(p.dataset.k),w=190,hh=w*B.h/B.w;
  zt.innerHTML='<svg viewBox="0 0 '+B.w+' '+B.h+'" width="'+w+'" height="'+hh+'" xmlns="http://www.w3.org/2000/svg"><svg width="'+B.w+'" height="'+B.h+'" viewBox="0 0 '+B.w+' '+B.h+'" overflow="hidden">'+itemsSvg(items)+'</svg></svg>';
  const r=p.getBoundingClientRect(),a=document.querySelector('aside').getBoundingClientRect();
  zt.style.display='block';zt.style.left=(a.right+14)+'px';zt.style.top=Math.max(10,Math.min(innerHeight-hh-30,r.top+r.height/2-hh/2))+'px'});

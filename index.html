@@ -254,6 +254,7 @@ button.p,#dock button.on,#tabInd,#cmdk li.on,#pgName,#stage.vit::before,input[ty
 button.p,#tabInd,#dock button.on{box-shadow:0 8px 18px rgba(11,47,122,.5),inset 0 1px 0 rgba(255,255,255,.35)!important}
 input[type=checkbox]:checked{box-shadow:inset 0 2px 4px rgba(0,20,80,.5),0 0 12px rgba(20,86,184,.55)!important}
 .pg em.t,.pg em.i,.pg em.v,.pg em.c{background:linear-gradient(180deg,#2f78e0,#1456b8 55%,#0b2f7a)!important}
+.chip .px{width:24px;height:24px;padding:0;border-radius:50%;font-size:16px;line-height:1;flex:none;opacity:0;transition:.2s;background:linear-gradient(180deg,#ff8a8a,#d63333)!important;color:#fff;box-shadow:0 3px 8px rgba(200,40,40,.45)!important}.chip:hover .px{opacity:1}.chip .px:hover{transform:scale(1.15)}
 </style>
 </head>
 <body>
@@ -639,9 +640,12 @@ function autoName(L){return`MIOLO ${L.rows}X${L.cols}`}
 function fullName(L){const b=autoName(L);const ex=presets.find(p=>p.name===b);
  return ex&&JSON.stringify(ex.cfg)!==JSON.stringify(L)?`${b} · card ${L.cardW}x${L.cardH} · qr ${L.qrW}x${L.qrH}`:b}
 function buildPresets(){const act=presets.find(p=>p.id===S.activePreset),mod=act&&S.layout&&JSON.stringify(act.cfg)!==JSON.stringify(S.layout);
- $('#presets').innerHTML=presets.map(p=>`<div class="chip ${p.id===S.activePreset?'on':''}" data-p="${p.id}"><span class="n">${esc(p.name)}</span>${p.id===S.activePreset&&mod?'<i>alterado</i>':''}</div>`).join('')||'<p class="hint">Sem presets.</p>';
+ $('#presets').innerHTML=presets.map(p=>`<div class="chip ${p.id===S.activePreset?'on':''}" data-p="${p.id}"><span class="n">${esc(p.name)}</span>${p.id===S.activePreset&&mod?'<i>alterado</i>':''}<button class="px" data-del="${p.id}" title="Excluir preset">×</button></div>`).join('')||'<p class="hint">Sem presets.</p>';
  const pn=$('#pName');if(S.layout&&document.activeElement!==pn)pn.value=fullName(S.layout);$('#saveBox').style.display=S.layout?'flex':'none'}
-$('#presets').addEventListener('click',e=>{ const c=e.target.closest('[data-p]');if(!c)return;const p=presets.find(x=>x.id===c.dataset.p);S.layout={...DEF5X3,...JSON.parse(JSON.stringify(p.cfg))};S.activePreset=p.id;
+$('#presets').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){e.stopPropagation();const p=presets.find(x=>x.id===d.dataset.del);if(!p)return;
+ if(!confirm('Excluir o preset "'+p.name+'"?'+(presets.length===1?'\n\nÉ o único preset: ficará sem nenhum.':'')+'\n\nIsso não pode ser desfeito. A revista atual não muda.'))return;
+ presets=presets.filter(x=>x.id!==p.id);if(S.activePreset===p.id)S.activePreset=null;savePresets();dirty();toast('Preset excluído');return}
+ const c=e.target.closest('[data-p]');if(!c)return;const p=presets.find(x=>x.id===c.dataset.p);S.layout={...DEF5X3,...JSON.parse(JSON.stringify(p.cfg))};S.activePreset=p.id;
  if(validate(S.layout).length)toast('Preset excede margens — ajustado');if(S.layout.autoFill)fillAll(S.layout);else autoFit(S.layout);if(cur!==cur.startsWith('miolo:')&&!cur.startsWith('miolo:'))cur='miolo:0';dirty()});
 $('#bSavePre').onclick=()=>{if(!S.layout)return;const name=$('#pName').value.trim()||fullName(S.layout),ex=presets.find(p=>p.name===name);
  if(ex)ex.cfg=JSON.parse(JSON.stringify(S.layout));else{const p={id:'p'+Date.now(),name,cfg:JSON.parse(JSON.stringify(S.layout))};presets.push(p);S.activePreset=p.id}

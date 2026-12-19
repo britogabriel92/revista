@@ -196,6 +196,7 @@ button.ripple{overflow:hidden}
 #stage::after{content:"";position:sticky;pointer-events:none}
 .top-glow{position:absolute;inset:0;pointer-events:none}
 #sbar{display:flex;gap:8px;align-items:center;padding:9px 14px;border-top:1px solid rgba(255,255,255,.75);background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.15));border-radius:0 0 20px 20px}
+#clChip{border:0;border-radius:99px;padding:4px 12px;font-weight:600;font-size:11px;font-family:inherit;cursor:pointer;background:#e3f6ea;color:#14663a;margin-left:6px}#clChip.wa{background:#fff3d6;color:#8a5a00}#clChip.er{background:#ffe0e0;color:#a11}
 #svChip{margin-left:auto;border:0;border-radius:99px;padding:4px 12px;font-weight:600;font-size:11px;font-family:inherit;cursor:pointer;background:#e3f6ea;color:#14663a}#svChip.wa{background:#fff3d6;color:#8a5a00}#svChip.er{background:#ffe0e0;color:#a11}
 #sbar #pgInfo{margin-left:0}#stage{border-radius:0!important}
 /* ===== GRANDE EVOLUÇÃO ===== */
@@ -297,6 +298,7 @@ input[type=checkbox]:checked{box-shadow:inset 0 2px 4px rgba(0,20,80,.5),0 0 12p
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="vendor/flip-src.js"></script>
 <script src="vendor/qrcode.js"></script>
+<script src="cloud-config.js" onerror="void 0"></script>
 <script>
 "use strict";
 /* ============ utilidades ============ */
@@ -739,9 +741,9 @@ async function persist(){
   if(now-BK.lastFile>20*60e3){BK.lastFile=now;const bd=await BK.h.getDirectoryHandle('backups',{create:true});await fwrite(bd,'revista-'+stamp(now)+'.json',j);
    const nm=[];for await(const[n]of bd.entries())if(/^revista-.*\.json$/.test(n))nm.push(n);nm.sort();for(const n of nm.slice(0,Math.max(0,nm.length-30)))await bd.removeEntry(n)}}}
  catch(e){BK.perm=false;BK.err='pasta: '+e}
- svStat()}
+ svStat();cSoon()}
 // edições finalizadas também vão para a pasta
-async function folderEdition(id,rec){try{if(BK.h&&await folderOk(false)){const d=await BK.h.getDirectoryHandle('edicoes',{create:true});await fwrite(d,'edicao-'+id.replace(':','-')+'.json',JSON.stringify(rec))}}catch(e){}}
+async function folderEdition(id,rec){if(CL.sess)cEditions();try{if(BK.h&&await folderOk(false)){const d=await BK.h.getDirectoryHandle('edicoes',{create:true});await fwrite(d,'edicao-'+id.replace(':','-')+'.json',JSON.stringify(rec))}}catch(e){}}
 async function pickFolder(){try{const h=await showDirectoryPicker({id:'revista',mode:'readwrite'});BK.h=h;await kput('dirh',h);BK.perm=true;BK.err='';await folderSync(true);toast('Backup automático ligado: '+h.name);persist()}catch(e){if(e.name!=='AbortError')toast('Não foi possível usar a pasta')}}
 // ao ligar: se a pasta tem versão mais nova que o navegador (outro PC, dados limpos), oferece carregar
 async function folderSync(silent){try{const f=await(await BK.h.getFileHandle('revista-projeto.json')).getFile(),j=await f.text(),o=JSON.parse(j),loc=await kget('proj'),lt=loc?(JSON.parse(loc).savedAt||0):0;
@@ -752,6 +754,58 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    // permissão só se concede com um gesto do usuário: o primeiro clique em qualquer lugar reconecta sozinho
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
+/* ===== nuvem (Supabase): login por e-mail, projeto + imagens separadas, várias telas/aparelhos ===== */
+const CL={cfg:null,sess:null,rev:0,t:0,known:null,busy:false,err:'',at:0,dev:(localStorage.rev_dev||(localStorage.rev_dev=Math.random().toString(36).slice(2,8)))};
+try{CL.cfg=(window.CLOUD_CFG&&window.CLOUD_CFG.url?window.CLOUD_CFG:JSON.parse(localStorage.rev_cloud||'null'));CL.sess=JSON.parse(localStorage.rev_sess||'null')}catch(e){}
+const cHead=(tok,x)=>({apikey:CL.cfg.key,Authorization:'Bearer '+(tok||CL.cfg.key),...x});
+async function cTok(){const s=CL.sess;if(!s)return null;if(s.exp>Date.now()/1e3+60)return s.access_token;
+ const r=await fetch(CL.cfg.url+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:cHead(0,{'Content-Type':'application/json'}),body:JSON.stringify({refresh_token:s.refresh_token})});
+ if(!r.ok){CL.sess=null;localStorage.removeItem('rev_sess');cStat();return null}cSave(await r.json());return CL.sess.access_token}
+function cSave(j){CL.sess={access_token:j.access_token,refresh_token:j.refresh_token,exp:Math.floor(Date.now()/1e3)+(j.expires_in||3600),uid:j.user.id,email:j.user.email};localStorage.rev_sess=JSON.stringify(CL.sess)}
+const cSend=async(email)=>{const r=await fetch(CL.cfg.url+'/auth/v1/otp',{method:'POST',headers:cHead(0,{'Content-Type':'application/json'}),body:JSON.stringify({email,create_user:true})});if(!r.ok)throw new Error((await r.json()).msg||'erro')};
+const cVerify=async(email,token)=>{const r=await fetch(CL.cfg.url+'/auth/v1/verify',{method:'POST',headers:cHead(0,{'Content-Type':'application/json'}),body:JSON.stringify({type:'email',email,token})});const j=await r.json();if(!r.ok)throw new Error(j.msg||j.error_description||'código inválido');cSave(j)};
+async function cReq(path,o={}){const tok=await cTok();if(!tok)throw new Error('sem login');const r=await fetch(CL.cfg.url+path,{...o,headers:cHead(tok,o.headers)});if(!r.ok&&r.status!==404)throw new Error(path.split('?')[0]+' '+r.status);return r}
+const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-1',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const sPut=(p,body,type)=>cReq('/storage/v1/object/revista/'+CL.sess.uid+'/'+p,{method:'POST',headers:{'x-upsert':'true','Content-Type':type||'application/json'},body});
+const sGet=async p=>{const r=await cReq('/storage/v1/object/authenticated/revista/'+CL.sess.uid+'/'+p);return r.status===404?null:r};
+async function sList(pre){const out=[];for(let off=0;;off+=1000){const r=await cReq('/storage/v1/object/list/revista',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefix:(CL.sess.uid+'/'+pre).replace(/\/$/,''),limit:1000,offset:off})});const a=await r.json();out.push(...a.map(x=>x.name));if(a.length<1000)break}return out}
+// imagens (data:) viram referências por hash; sobem uma vez só
+async function pack(obj){const imgs=new Map(),j=JSON.stringify(obj,(k,v)=>typeof v==='string'&&v.startsWith('data:image')?(imgs.has(v)?imgs.get(v):(imgs.set(v,'@img:'+(imgs.size)),imgs.get(v))):v);
+ const map={};for(const[v,t]of imgs)map[t]=v;const hs={};let out=j;
+ for(const[t,v]of Object.entries(map)){const hh=await sha(v);hs[t]=hh}
+ out=j.replace(/"@img:(\d+)"/g,(m,i)=>'"@h:'+hs['@img:'+i]+'"');return{json:out,imgs:Object.fromEntries(Object.entries(map).map(([t,v])=>[hs[t],v]))}}
+async function unpack(json){const ids=[...new Set([...json.matchAll(/"@h:([0-9a-f]{40})"/g)].map(m=>m[1]))],m={};
+ await Promise.all(ids.map(async id=>{let v=await kget('img:'+id);if(!v){const r=await sGet('img/'+id);if(!r)throw new Error('imagem faltando '+id);v=await r.text();await kput('img:'+id,v)}m[id]=v}));
+ return json.replace(/"@h:([0-9a-f]{40})"/g,(x,id)=>JSON.stringify(m[id]))}
+async function cPushObj(path,obj){const{json,imgs}=await pack(obj);if(!CL.known)CL.known=new Set(await sList('img/'));
+ for(const[id,v]of Object.entries(imgs))if(!CL.known.has(id)){await sPut('img/'+id,v,'text/plain');CL.known.add(id);await kput('img:'+id,v)}
+ await sPut(path,json)}
+async function cPush(){if(!CL.sess||CL.busy)return;CL.busy=true;try{const rev=S.savedAt||Date.now();await cPushObj('proj.json',S);
+  await cReq('/rest/v1/sync',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify({owner:CL.sess.uid,rev,device:CL.dev,updated_at:new Date().toISOString()})});
+  CL.rev=rev;CL.err='';CL.at=Date.now()}catch(e){CL.err=String(e.message||e)}CL.busy=false;cStat()}
+async function cPull(first){if(!CL.sess||CL.busy)return;try{const r=await cReq('/rest/v1/sync?select=rev,device&limit=1'),a=await r.json(),s=a[0];
+  if(!s){if(first)cPush();return}
+  if(s.rev>(S.savedAt||0)+500&&s.device!==CL.dev&&s.rev>CL.rev){CL.busy=true;try{const f=await sGet('proj.json');if(f){await kput('snap:'+Date.now(),JSON.stringify(S));const cur=cur0();loadState(await unpack(await f.text()));S.savedAt=s.rev;CL.rev=s.rev;await kput('proj',JSON.stringify(S));cur0(cur);dirty();toast('Atualizado de outro aparelho')}}finally{CL.busy=false}}
+  else if((S.savedAt||0)>s.rev+500&&first)cPush();
+  await cEditions();CL.err='';CL.at=Date.now()}catch(e){CL.err=String(e.message||e);CL.busy=false}cStat()}
+const cur0=v=>v===undefined?{cur,selCard}:(cur=v.cur,selCard=v.selCard);
+async function cEditions(){const rem=(await sList('ed/')).map(n=>n.replace(/\.json$/,'')),loc=(await dbAll()).map(e=>e.id);
+ for(const id of rem.filter(x=>!loc.includes(x))){const r=await sGet('ed/'+id+'.json');if(r){const rec=JSON.parse(await unpack(await r.text()));await dbPut('ed:'+id,rec)}}
+ for(const id of loc.filter(x=>!rem.includes(x))){const e=(await dbAll()).find(x=>x.id===id);if(e)await cPushObj('ed/'+id+'.json',e)}}
+function cSoon(){clearTimeout(CL.t);if(CL.sess)CL.t=setTimeout(cPush,8000)}
+function cStat(){const el=$('#clChip');if(!el)return;const t=CL.at?new Date(CL.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
+ if(!CL.cfg){el.className='wa';el.textContent='☁ Sincronizar aparelhos'}else if(!CL.sess){el.className='wa';el.textContent='☁ Entrar na nuvem'}else if(CL.err){el.className='er';el.textContent='☁ Erro de sincronização — clique'}else{el.className='ok';el.textContent='☁ '+(CL.busy?'sincronizando…':'sincronizado '+t)}}
+function cDialog(){const c=CL.cfg||{};
+ dlg('<h3>Sincronizar aparelhos</h3>'+(CL.sess?'<p style="font-size:13px">Conectado como <b>'+esc(CL.sess.email)+'</b>. Tudo que você edita é enviado sozinho e aparece nos outros aparelhos em até 15 s.</p><button id="clNow">Sincronizar agora</button> <button id="clOut">Sair</button>'
+  :'<div class="f t"><label>URL do projeto Supabase</label><input type="text" id="clUrl" value="'+esc(c.url||'')+'" placeholder="https://xxxx.supabase.co"></div><div class="f t"><label>Chave anon (pública)</label><input type="text" id="clKey" value="'+esc(c.key||'')+'"></div><div class="f t"><label>E-mail</label><input type="email" id="clMail"></div><button id="clSend">Enviar código</button><div class="f t" id="clCodeBox" style="display:none"><label>Código recebido por e-mail</label><input type="text" id="clCode" inputmode="numeric"></div><button id="clOk" style="display:none">Entrar</button><p id="clMsg" style="font-size:12px"></p>'),()=>{
+ const msg=t=>{const m=$('#clMsg');if(m)m.textContent=t};
+ if($('#clNow'))$('#clNow').onclick=async()=>{await cPush();await cPull();$('#dlg').close()};
+ if($('#clOut'))$('#clOut').onclick=()=>{CL.sess=null;localStorage.removeItem('rev_sess');$('#dlg').close();cStat()};
+ if($('#clSend'))$('#clSend').onclick=async()=>{CL.cfg={url:$('#clUrl').value.trim().replace(/\/$/,''),key:$('#clKey').value.trim()};localStorage.rev_cloud=JSON.stringify(CL.cfg);
+  try{await cSend($('#clMail').value.trim());$('#clCodeBox').style.display='';$('#clOk').style.display='';msg('Código enviado. Veja seu e-mail.')}catch(e){msg('Erro: '+e.message)}};
+ if($('#clOk'))$('#clOk').onclick=async()=>{try{await cVerify($('#clMail').value.trim(),$('#clCode').value.trim());$('#dlg').close();cStat();toast('Conectado');await cPull(true)}catch(e){msg('Erro: '+e.message)}}})}
+function cInit(){const el=document.createElement('button');el.id='clChip';el.onclick=()=>CL.err&&CL.sess?(CL.err='',cPush().then(()=>cPull())):cDialog();$('#sbar').append(el);cStat();
+ if(CL.cfg&&CL.sess){cPull(true);setInterval(()=>{if(!document.hidden)cPull()},15000);addEventListener('focus',()=>cPull())}}
 addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveT);persist()}});addEventListener('pagehide',()=>{clearTimeout(saveT);persist()});
 async function restoreMenu(){const ks=(await kkeys('snap:')).reverse();dlg('<h3>Restaurar versão anterior</h3><p style="margin:0 0 10px;font-size:12px;opacity:.8">Cópias automáticas do navegador (a cada 5 min de edição). A versão atual é salva antes de restaurar.</p>'+(ks.length?ks.map(k=>'<button class="rs" data-k="'+k+'" style="display:block;width:100%;margin:4px 0">'+new Date(+k.slice(5)).toLocaleString('pt-BR')+'</button>').join(''):'<p>Nenhuma cópia ainda.</p>'),()=>{$('#dlgBody').querySelectorAll('.rs').forEach(b=>b.onclick=async()=>{await kput('snap:'+Date.now(),JSON.stringify(S));loadState(await kget(b.dataset.k));$('#dlg').close();dirty();toast('Versão restaurada')})})}
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
@@ -914,7 +968,7 @@ $('#bShelf').onclick=async()=>{document.getElementById('shelfOv')?.remove();
  o.innerHTML=html;document.body.appendChild(o);
  $('#shX').onclick=()=>o.remove();
  o.onclick=async ev=>{const t=ev.target,re=t.dataset.re,rm=t.dataset.rm;
-  if(rm){const e=eds.find(x=>x.id===rm);if(confirm('Excluir a edição de '+MESES[e.month]+' de '+e.year+'? Isso não pode ser desfeito.')){await dbDel('ed:'+rm);o.remove();$('#bShelf').click()}return}
+  if(rm){const e=eds.find(x=>x.id===rm);if(confirm('Excluir a edição de '+MESES[e.month]+' de '+e.year+'? Isso não pode ser desfeito.')){await dbDel('ed:'+rm);if(CL.sess)cReq('/storage/v1/object/revista/'+CL.sess.uid+'/ed/'+rm+'.json',{method:'DELETE'}).catch(()=>{});o.remove();$('#bShelf').click()}return}
   if(re){const e=eds.find(x=>x.id===re);if(confirm('Abrir '+MESES[e.month]+' de '+e.year+' para edição?\n\nO projeto atual será substituído.')){loadState(e.project);o.remove();dirty();toast('Edição carregada')}return}
   const b=t.closest('.bkw');if(b){const e=eds.find(x=>x.id===b.dataset.id);openFlip(flipHtml(e.pages,e.w,e.h),true)}}};
 /* ============ extras visuais ============ */
@@ -995,7 +1049,7 @@ $('#stage').addEventListener('pointermove',e=>{const s=$('#stage');if(!s.classLi
 async function seedLive(){try{const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src='assets/academia-live.png'});
  const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);
  S.cards[0]={name:'Academia Live',logo:c.toDataURL('image/png'),lw:im.width,lh:im.height,logoUrl:'assets/academia-live.png'}}catch(e){}}
-(async()=>{const saved=await restore();if(saved){try{loadState(saved)}catch(e){}}if(!S.cards[0])await seedLive();ensureMiolo();dirty();initBackup()})();
+(async()=>{const saved=await restore();if(saved){try{loadState(saved)}catch(e){}}if(!S.cards[0])await seedLive();ensureMiolo();dirty();initBackup();cInit()})();
 </script>
 </body>
 </html>

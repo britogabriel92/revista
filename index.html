@@ -108,7 +108,7 @@ function rrPath(x,y,w,h,r,tx=0,ty=0,s=1){const[a,b,c,d]=r,k=.5523,f=v=>+v.toFixe
  return`M${P(x+a,y)}L${P(x+w-b,y)}C${P(x+w-b+b*k,y)} ${P(x+w,y+b-b*k)} ${P(x+w,y+b)}L${P(x+w,y+h-c)}C${P(x+w,y+h-c+c*k)} ${P(x+w-c+c*k,y+h)} ${P(x+w-c,y+h)}L${P(x+d,y+h)}C${P(x+d-d*k,y+h)} ${P(x,y+h-d+d*k)} ${P(x,y+h-d)}L${P(x,y+a)}C${P(x,y+a-a*k)} ${P(x+a-a*k,y)} ${P(x+a,y)}Z`}
 
 /* ============ estado ============ */
-const DEF5X3={cols:3,rows:5,cardW:54,cardH:32,cardRadius:3,logoPad:1.5,cardBg:'#ffffff',
+const DEF5X3={autoFill:true,autoBg:true,cols:3,rows:5,cardW:54,cardH:32,cardRadius:3,logoPad:1.5,cardBg:'#ffffff',
  barOn:true,barH:5,barOverhang:0,barBg:'#FFF200',barColor:'#000000',barFont:7,barText:'MANAUS',
  qrOn:true,qrW:10,qrH:10,gapCardQr:2,qrBg:'#ffffff',
  gapX:9,gapY:8,hAlign:'center',vAlign:'top',
@@ -141,6 +141,7 @@ function validate(L){const e=[],B=S.book,ov=L.barOn?L.barOverhang:0,sb=safeBox(L
  if(L.qrOn&&L.gapCardQr<MIN_GAP-EPS)e.push('Card e QR não podem encostar');
  if(L.qrOn&&L.qrW>L.cardW+L.gapX-MIN_GAP+EPS)e.push('QR largo demais');
  if(L.barH>L.cardH+EPS)e.push('Faixa maior que o card');
+ if(L.cardW<8||L.cardH<Math.max(8,L.barOn?L.barH+4:0))e.push('Card pequeno demais');
  return e}
 function autoFit(L){ // só encolhe, quando cols/rows mudam
  const sb=safeBox(L,S.book),ov=L.barOn?L.barOverhang:0,min=2*ov+MIN_GAP;
@@ -153,16 +154,22 @@ function fillFit(L){ // encaixa card ao máximo mantendo proporção
  const asp=L.cardH/L.cardW,sb=safeBox(L,S.book),ov=L.barOn?L.barOverhang:0,ex=L.qrOn?L.gapCardQr+L.qrH:0;
  let w=(sb.w-2*ov-(L.cols-1)*L.gapX)/L.cols,h=(sb.h-(L.rows-1)*L.gapY)/L.rows-ex;
  if(w*asp>h)w=h/asp;L.cardW=Math.floor(w*10)/10;L.cardH=Math.floor(L.cardW*asp*10)/10}
-function setCfg(key,v){const L=S.layout,old=L[key];L[key]=v;
- if(key==='cols'||key==='rows'){autoFit(L);return}
- if(typeof v!=='number'||!validate(L).length)return;
- let lo=old,hi=v;for(let i=0;i<26;i++){const m=(lo+hi)/2;L[key]=m;if(validate(L).length)hi=m;else lo=m}
- L[key]=r2(lo);if(validate(L).length)L[key]=old;toast('Limite: margem de segurança / espaçamento mínimo')}
-
+const REFIT=new Set(['autoFill','cols','rows','mTop','mLeft','mRight','mBottom','footerH','footerOn','qrOn','qrH','gapCardQr','gapX','gapY','barOverhang','barOn']);
+function fillAll(L){const sb=safeBox(L,S.book),ov=L.barOn?L.barOverhang:0,ex=L.qrOn?L.gapCardQr+L.qrH:0,fl=v=>Math.floor(v*100+1e-6)/100;
+ L.cardW=fl((sb.w-2*ov-(L.cols-1)*L.gapX)/L.cols);L.cardH=fl((sb.h-(L.rows-1)*L.gapY)/L.rows-ex)} // cards preenchem toda a área segura
+function apply(L,key,v){L[key]=v;if(L.autoFill&&REFIT.has(key))fillAll(L);else if(key==='cols'||key==='rows')autoFit(L)}
+function setCfg(key,v){const L=S.layout,snap={...L};apply(L,key,v);if(!validate(L).length)return;
+ if(typeof v==='number'&&key!=='cols'&&key!=='rows'){let lo=snap[key],hi=v;
+  for(let i=0;i<26;i++){const m=(lo+hi)/2;Object.assign(L,snap);apply(L,key,m);if(validate(L).length)hi=m;else lo=m}
+  Object.assign(L,snap);apply(L,key,r2(lo));if(!validate(L).length){toast('Limite: margem de segurança / espaçamento mínimo');return}}
+ Object.assign(L,snap);toast('Não cabe: limite de margem de segurança / tamanho mínimo')}
 /* ============ layout → lista de desenhos (mm) ============ */
+const PAL=['#26247B','#ED1C24','#006A31','#F05422','#662C91','#00A771','#894F11','#000000','#58595B','#501E08'];
+function autoColor(i){if(i<PAL.length)return PAL[i];const hh=(i*137.508)%360,s=.65,l=.36,f=n=>{const k=(n+hh/30)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))))};return'#'+[f(0),f(8),f(4)].map(v=>v.toString(16).padStart(2,'0')).join('')}
+function pageBgOf(key){const pg=getPg(key);if(pg.bg)return pg.bg;if(key.startsWith('miolo:')&&S.layout)return S.layout.autoBg?autoColor(+key.slice(6)):S.layout.pageBg;return'#ffffff'}
 function layoutPage(key,o={}){
  const B=S.book,W=B.w,H=B.h,b=B.bleed,pg=getPg(key),isM=key.startsWith('miolo:'),L=isM?S.layout:null;
- const items=[],slots=[],bg=pg.bg||(L?L.pageBg:'#ffffff');
+ const items=[],slots=[],bg=pageBgOf(key);
  items.push({t:'rect',x:-b,y:-b,w:W+2*b,h:H+2*b,fill:bg});
  if(pg.art&&!o.light){const m=pg.artMode==='trim';items.push({t:'img',src:pg.art,x:m?0:-b,y:m?0:-b,w:m?W:W+2*b,h:m?H:H+2*b})}
  let info={safe:null,cells:[]};
@@ -256,31 +263,38 @@ function pickImage(cb){const i=document.createElement('input');i.type='file';i.a
 
 /* ============ painel direito ============ */
 const GROUPS=[
- ['Grade',[['cols','Colunas',1,8,1],['rows','Linhas',1,10,1]]],
+ ['Grade',[['autoFill','Preencher folha (auto)','bool'],['cols','Colunas',1,8,1],['rows','Linhas',1,10,1]]],
  ['Card',[['cardW','Largura mm',10,120,.5],['cardH','Altura mm',8,120,.5],['cardRadius','Raio mm',0,10,.5],['logoPad','Folga logo mm',0,10,.5],['cardBg','Cor do card','color']]],
  ['Faixa do card',[['barOn','Faixa ativa','bool'],['barH','Altura mm',2,15,.5],['barOverhang','Sobra lateral mm (0 = dentro do card)',0,6,.5],['barBg','Cor da faixa','color'],['barColor','Cor do texto','color'],['barFont','Fonte pt',3,16,.5],['barText','Texto padrão','text']]],
  ['QR Code (área)',[['qrOn','Área do QR','bool'],['qrW','Largura mm',4,40,.5],['qrH','Altura mm',4,40,.5],['gapCardQr','Card ↔ QR mm',1,15,.5],['qrBg','Cor da área','color']]],
  ['Espaçamento',[['gapX','Horizontal mm',1,60,.5],['gapY','Vertical mm',1,60,.5],['hAlign','Alinh. horiz.','sel',[['center','Centralizado'],['spread','Distribuir']]],['vAlign','Alinh. vert.','sel',[['top','Topo'],['center','Centro'],['spread','Distribuir']]]]],
- ['Margens de segurança',[['mTop','Topo mm',0,40,.5],['mLeft','Esquerda mm',0,40,.5],['mRight','Direita mm',0,40,.5],['mBottom','Acima rodapé mm',0,40,.5]]],
+ ['Margens de segurança',[['_lock','','lock'],['mTop','Topo mm',0,40,.5],['mLeft','Esquerda mm',0,40,.5],['mRight','Direita mm',0,40,.5],['mBottom','Acima rodapé mm',0,40,.5]]],
  ['Rodapé',[['footerOn','Rodapé ativo','bool'],['footerH','Altura mm',3,40,.5],['footerBg','Cor','color'],['footerText','Texto','text'],['footerColor','Cor texto','color'],['footerFont','Fonte pt',6,40,.5]]],
- ['Fundo',[['pageBg','Cor da página','color']]]];
+ ['Fundo',[['autoBg','Cor automática por página','bool'],['pageBg','Cor fixa (se auto off)','color']]]];
 function buildCtrls(){const c=$('#ctrls');
  if(!S.layout){c.innerHTML='<p class="hint">Miolo em branco. Clique num preset para aplicar o layout.</p>';return}
  let h='<button class="sm" id="bFill" style="margin-bottom:8px">Encaixar cards no máximo</button>';
  GROUPS.forEach(([t,fs],gi)=>{h+=`<details class="grp" ${gi<2?'open':''}><summary>${t}</summary><div>`;
   fs.forEach(([k,l,a,b,c,d])=>{
-   if(a==='color')h+=`<div class="f t"><label>${l}</label><input type="color" data-k="${k}"></div>`;
+   if(a==='lock')h+=`<div class="f t"><button class="sm" id="bLock" style="grid-column:1/-1"></button></div>`;
+   else if(a==='color')h+=`<div class="f t"><label>${l}</label><input type="color" data-k="${k}"></div>`;
    else if(a==='bool')h+=`<div class="f t"><label>${l}</label><input type="checkbox" data-k="${k}"></div>`;
    else if(a==='text')h+=`<div class="f t"><label>${l}</label><input type="text" data-k="${k}"></div>`;
    else if(a==='sel')h+=`<div class="f t"><label>${l}</label><select data-k="${k}">${b.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select></div>`;
    else h+=`<div class="f"><label>${l}</label><input type="range" data-k="${k}" min="${a}" max="${b}" step="${c}"><input type="number" data-k="${k}" min="${a}" max="${b}" step="${c}"></div>`});
   h+='</div></details>'});
  c.innerHTML=h;syncCtrls()}
-function syncCtrls(){if(!S.layout)return;document.querySelectorAll('#ctrls [data-k]').forEach(i=>{const v=S.layout[i.dataset.k];if(i.type==='checkbox')i.checked=v;else if(document.activeElement!==i)i.value=v})}
+let marginLocked=true;
+const MKEYS=['mTop','mLeft','mRight','mBottom'];
+function syncCtrls(){if(!S.layout)return;document.querySelectorAll('#ctrls [data-k]').forEach(i=>{const k=i.dataset.k,v=S.layout[k];if(i.type==='checkbox')i.checked=v;else if(document.activeElement!==i)i.value=v;
+  i.disabled=(MKEYS.includes(k)&&marginLocked)||((k==='cardW'||k==='cardH')&&S.layout.autoFill)});
+ const b=$('#bLock');if(b)b.textContent=marginLocked?'🔒 Margens travadas — clique para destravar':'🔓 Margens livres — clique para travar'}
 $('#ctrls').addEventListener('input',e=>{const i=e.target,k=i.dataset.k;if(!k||!S.layout)return;
  let v=i.type==='checkbox'?i.checked:(i.type==='range'||i.type==='number')?parseFloat(i.value):i.value;if(v!==v)return;
+ if(MKEYS.includes(k)){showSafe=true;$('#gSafe').checked=true}
  setCfg(k,v);syncCtrls();dirty()});
-$('#ctrls').addEventListener('click',e=>{if(e.target.id==='bFill'){fillFit(S.layout);syncCtrls();dirty()}});
+$('#ctrls').addEventListener('click',e=>{if(e.target.id==='bFill'){fillAll(S.layout);syncCtrls();dirty()}
+ if(e.target.id==='bLock'){marginLocked=!marginLocked;if(!marginLocked){showSafe=true;$('#gSafe').checked=true}syncCtrls();dirty(true)}});
 
 /* inspetor do card/extra */
 function buildInsp(){const el=$('#insp');let h='';
@@ -303,7 +317,7 @@ function buildInsp(){const el=$('#insp');let h='';
   ${e.type==='text'?`<div class="f t"><label>Texto</label><input type="text" data-e="text" value="${esc(e.text)}"></div>${n('size','Fonte pt')}<div class="f t"><label>Cor</label><input type="color" data-e="color" value="${e.color}"></div><div class="f t"><label>Alinh.</label><select data-e="align"><option value="l">Esq</option><option value="c">Centro</option><option value="r">Dir</option></select></div>`:''}
   <button class="sm" id="eDel">Excluir</button></div></details>`}}
  h+=`<details class="grp"><summary>Página: ${esc(seq().find(s=>s.key===cur)?.name||'')}</summary><div>
-  <div class="f t"><label>Cor de fundo</label><span><input type="color" id="pBg" value="${getPg(cur).bg||(cur.startsWith('miolo:')&&S.layout?S.layout.pageBg:'#ffffff')}"> <button class="sm" id="pBgR">padrão</button> <button class="sm" id="pBgAll">todas</button></span></div>
+  <div class="f t"><label>Cor de fundo</label><span><input type="color" id="pBg" value="${pageBgOf(cur)}"> <button class="sm" id="pBgR">padrão</button> <button class="sm" id="pBgAll">todas</button></span></div>
   <div class="f t"><label>Arte de fundo</label><span><button class="sm" id="pArt">Enviar</button> <button class="sm" id="pArtX">remover</button></span></div>
   <div class="f t"><label>Arte vem com</label><select id="pArtM"><option value="bleed">sangria (${S.book.w+2*S.book.bleed}×${S.book.h+2*S.book.bleed})</option><option value="trim">tamanho final</option></select></div>
   <div style="display:flex;gap:6px"><button class="sm" id="xTxt">+ Texto</button><button class="sm" id="xImg">+ Imagem</button></div></div></details>`;
@@ -340,7 +354,7 @@ function buildPresets(){const act=presets.find(p=>p.id===S.activePreset),mod=act
 $('#presets').addEventListener('click',e=>{const d=e.target.dataset.del;
  if(d){presets=presets.filter(p=>p.id!==d);if(S.activePreset===d)S.activePreset=null;savePresets();buildPresets();return}
  const c=e.target.closest('[data-p]');if(!c)return;const p=presets.find(x=>x.id===c.dataset.p);S.layout={...DEF5X3,...JSON.parse(JSON.stringify(p.cfg))};S.activePreset=p.id;
- if(validate(S.layout).length)toast('Preset excede margens — ajustado');autoFit(S.layout);if(cur!==cur.startsWith('miolo:')&&!cur.startsWith('miolo:'))cur='miolo:0';dirty()});
+ if(validate(S.layout).length)toast('Preset excede margens — ajustado');if(S.layout.autoFill)fillAll(S.layout);else autoFit(S.layout);if(cur!==cur.startsWith('miolo:')&&!cur.startsWith('miolo:'))cur='miolo:0';dirty()});
 $('#bSavePre').onclick=()=>{if(!S.layout)return;const name=$('#pName').value.trim()||fullName(S.layout),ex=presets.find(p=>p.name===name);
  if(ex)ex.cfg=JSON.parse(JSON.stringify(S.layout));else{const p={id:'p'+Date.now(),name,cfg:JSON.parse(JSON.stringify(S.layout))};presets.push(p);S.activePreset=p.id}
  if(ex)S.activePreset=ex.id;savePresets();toast('Preset salvo: '+name);dirty()};

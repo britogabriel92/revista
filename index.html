@@ -21,7 +21,7 @@ body::after{width:640px;height:640px;right:-160px;bottom:-200px;background:radia
 #app{position:relative;z-index:1;display:grid;grid-template-rows:60px 1fr;height:100%;gap:12px;padding:12px}
 header{display:flex;align-items:center;gap:8px;padding:0 16px}
 header h1{font-size:16px;margin:0 auto 0 0;font-weight:800;letter-spacing:.2px;display:flex;align-items:center;gap:11px;
- background:linear-gradient(90deg,#0e3a78,#2b8cff 60%,#7b6bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+ color:#0e3a78}
 header h1::before{content:"";width:34px;height:34px;border-radius:11px;flex:none;
  background:linear-gradient(145deg,#6fd0ff,#2b6bff 60%,#6a4bff);box-shadow:0 6px 14px rgba(43,107,255,.45),inset 0 2px 0 rgba(255,255,255,.55),inset 0 -3px 6px rgba(0,0,60,.25);
  -webkit-mask:none}
@@ -116,7 +116,7 @@ aside.glass::after{animation-duration:11s}
 header h1{background-size:220% 100%;background-image:linear-gradient(90deg,#0e3a78,#2b8cff,#8a5cff,#ff5fd0,#2b8cff,#0e3a78);animation:hue 9s linear infinite}
 header h1::before{box-shadow:0 8px 22px rgba(43,107,255,.7),0 0 24px rgba(92,200,255,.8),inset 0 2px 0 rgba(255,255,255,.6),inset 0 -3px 6px rgba(0,0,60,.3);animation:bob 3.5s ease-in-out infinite alternate}
 @keyframes bob{to{transform:translateY(-3px) rotate(-6deg)}}
-h3{background:linear-gradient(90deg,#2b8cff,#8a5cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+h3{color:#0e3a78}
 button.p{position:relative;overflow:hidden;background:linear-gradient(180deg,#7ad0ff,#2b8cff 50%,#5a4bff)}
 button.p::after{content:"";position:absolute;top:0;left:-70%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.7),transparent);transform:skewX(-20deg);animation:shine 3.6s infinite;pointer-events:none}
 button:hover:not(:disabled){box-shadow:0 1px 0 #fff inset,0 -2px 0 rgba(43,140,255,.14) inset,0 14px 26px rgba(43,140,255,.4),0 0 22px rgba(92,200,255,.55)}
@@ -137,7 +137,7 @@ dialog{box-shadow:0 40px 100px rgba(30,40,160,.55),0 0 60px rgba(138,92,255,.4),
 #zoomTip svg{display:block;border-radius:6px;box-shadow:0 8px 22px rgba(10,40,100,.35);background:#fff}
 /* estante */
 #shelfOv{position:fixed;inset:0;z-index:180;overflow:auto;padding:30px 40px;background:radial-gradient(900px 600px at 15% 0%,#8fd0ff,transparent 60%),radial-gradient(800px 600px at 90% 30%,#c9a8ff,transparent 60%),radial-gradient(900px 700px at 60% 100%,#ffa8e4,transparent 60%),linear-gradient(135deg,#dff1ff,#cfe3ff 50%,#eadcff);animation:pop .3s ease-out}
-#shelfOv h2{margin:0 0 4px;font-size:26px;font-weight:800;background:linear-gradient(90deg,#0e3a78,#2b8cff,#8a5cff,#ff5fd0);-webkit-background-clip:text;background-clip:text;color:transparent}
+#shelfOv h2{margin:0 0 4px;font-size:26px;font-weight:800;color:#0e3a78}
 #shelfOv .top{display:flex;align-items:center;gap:12px;margin-bottom:34px}#shelfOv .top button{margin-left:auto}
 .row{perspective:1100px;margin-bottom:26px}
 .books{display:flex;gap:46px;justify-content:center;align-items:flex-end;flex-wrap:wrap;padding:0 24px}

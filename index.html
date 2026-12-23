@@ -685,7 +685,7 @@ function layoutPage(key,o={}){
 
 /* ============ capa (tudo editável pelo painel) ============ */
 const COVER0={bg:'#0b1f5c',mT:8,mL:8,mR:8,mB:8,gap:3,rad:4,topN:5,botN:5,cellMaxH:36,catH:6,catText:'CATEGORIA AQUI',catBg:'#ffffff',catFg:'#000000',
- logoPct:41,logoBg:'#26110b',logo:'',lw:0,lh:0,logoInit:false,bandOn:true,bandH:12,bandBg:'#d90000',bandFg:'#ffffff',bandText:'meu público-alvo é você',bandSize:22,
+ logoPct:41,logoZoom:80,logoBg:'#26110b',logo:'',lw:0,lh:0,logoInit:false,bandOn:true,bandH:12,bandBg:'#d90000',bandFg:'#ffffff',bandText:'meu público-alvo é você',bandSize:22,
  midCols:2,midRows:1,adText:'ANUNCIE AQUI',adBg:'#ffffff',adFg:'#d90000',adSize:16,cells:{}};
 let cvLogoP=0,cvSel='t0';
 function ensureCover(){if(!S.cover)S.cover={};for(const k in COVER0)if(S.cover[k]===undefined)S.cover[k]=JSON.parse(JSON.stringify(COVER0[k]));
@@ -708,7 +708,7 @@ function coverLayout(o){const B=S.book,c=ensureCover(),items=[],g=c.gap,x0=c.mL,
  const blocks=[hT>0,true,c.bandOn,true,hB>0].filter(Boolean).length,avail=Math.max(30,ih-hT-hB-hBand-(blocks-1)*g),hLogo=avail*c.logoPct/100,hMid=avail-hLogo;let y=y0;
  if(hT){row('t',c.topN,y,false);y+=hT+g}
  items.push({t:'rect',x:x0,y,w:iw,h:hLogo,fill:c.logoBg,r:R});
- if(c.logo&&!o.light){const s=Math.min((iw-8)/c.lw,(hLogo-8)/c.lh);items.push({t:'img',src:c.logo,x:x0+(iw-c.lw*s)/2,y:y+(hLogo-c.lh*s)/2,w:c.lw*s,h:c.lh*s})}
+ if(c.logo&&!o.light){const s=Math.min((iw-8)/c.lw,(hLogo-8)/c.lh)*c.logoZoom/100;items.push({t:'img',src:c.logo,x:x0+(iw-c.lw*s)/2,y:y+(hLogo-c.lh*s)/2,w:c.lw*s,h:c.lh*s})}
  y+=hLogo+g;
  if(c.bandOn){items.push({t:'rect',x:x0,y,w:iw,h:c.bandH,fill:c.bandBg,r:R});if(!o.light)fitText(items,c.bandText,x0,y,iw,c.bandH,c.bandFg,c.bandSize,1.5);y+=c.bandH+g}
  const mc=Math.max(1,c.midCols),mr=Math.max(1,c.midRows),mw=(iw-(mc-1)*g)/mc,mh=(hMid-(mr-1)*g)/mr;
@@ -732,7 +732,7 @@ function coverPanel(){const c=ensureCover(),ids=coverIds();if(!ids.some(x=>x[0]=
  <button class="sm" id="cvCellR">Restaurar padrão deste</button></div></details>
  <details class="grp"><summary>Capa — geral</summary><div>${col('bg','Fundo da capa')}
  ${n('topN','Quadrados em cima',0,8)}${n('botN','Quadrados embaixo',0,8)}${n('midCols','Meio: colunas',1,4)}${n('midRows','Meio: linhas',1,3)}
- ${n('cellMaxH','Altura máx. quadrado mm',15,80)}${n('catH','Altura categoria mm',3,14,.5)}${n('logoPct','Logo: % do espaço',15,70)}
+ ${n('cellMaxH','Altura máx. quadrado mm',15,80)}${n('catH','Altura categoria mm',3,14,.5)}${n('logoPct','Retângulo da logo: % do espaço',15,70)}${n('logoZoom','Tamanho da logo %',20,100)}
  ${n('gap','Espaçamento mm',1,10,.5)}${n('rad','Cantos mm',0,10,.5)}${n('mT','Margem topo mm',3,30,.5)}${n('mB','Margem base mm',3,30,.5)}${n('mL','Margem esquerda mm',3,30,.5)}${n('mR','Margem direita mm',3,30,.5)}
  ${tx('adText','Texto padrão dos anúncios')}${col('adBg','Fundo dos anúncios')}${col('adFg','Texto dos anúncios')}
  ${tx('catText','Texto padrão categoria')}${col('catBg','Faixa categoria')}${col('catFg','Texto categoria')}${col('logoBg','Fundo da logo')}

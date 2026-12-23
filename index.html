@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <title>Editor de Revista — Painel</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1456b8">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
 :root{--ac:#2b8cff;--ac2:#5cc8ff;--ac3:#7b6bff;--tx:#0e2a4a;--mut:#5a7a9c;--bd:rgba(255,255,255,.85);
 --glass:linear-gradient(145deg,rgba(255,255,255,.72),rgba(255,255,255,.38));
@@ -1146,6 +1151,7 @@ async function seedLive(){try{const im=new Image();await new Promise((r,j)=>{im.
  const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);
  S.cards[0]={name:'Academia Live',logo:c.toDataURL('image/png'),lw:im.width,lh:im.height,logoUrl:'assets/academia-live.png'}}catch(e){}}
 (async()=>{const saved=await restore();if(saved){try{loadState(saved)}catch(e){}}if(!S.cards[0])await seedLive();ensureMiolo();dirty();initBackup();cInit();mobileInit()})();
+if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 function mobileSheet(){
  const hd=document.querySelector('header'),bar=document.createElement('div');bar.id='mbar';
  bar.innerHTML='<i class="lg"></i><div class="tt"><b>Revista</b><span id="mEd"></span></div><button id="mSyn"></button><button id="mMenu" aria-label="Menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="#fff"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>';hd.prepend(bar);

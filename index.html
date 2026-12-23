@@ -501,7 +501,7 @@ presets=presets||[{id:'p1',name:'MIOLO 5X3',cfg:{...DEF5X3}}];
 const migTab=c=>{if(c){if(c.tabMaxH===undefined||c.tabMaxH===16)c.tabMaxH=13;if(c.tabGap===undefined)c.tabGap=2;if(c.tabOn===undefined)c.tabOn=true;if(c.sortOn===undefined)c.sortOn=true}return c};
 presets.forEach(p=>migTab(p.cfg));
 const savePresets=()=>{try{localStorage.setItem('rev_presets3',JSON.stringify(presets))}catch(e){toast('Sem armazenamento local: preset só nesta sessão')}};
-let cur='miolo:0', selCard=null, selExtra=null, selImg=null, zoom=1;
+let cur='capa',loaded0=0, selCard=null, selExtra=null, selImg=null, zoom=1;
 const MIN_GAP=1;
 
 const perPage=()=>S.layout?S.layout.cols*S.layout.rows:0;
@@ -1167,7 +1167,7 @@ async function restoreMenu(){const ks=(await kkeys('snap:')).reverse();dlg('<h3>
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
 function loadState(j){const _r=loadState0(j);sortCards();return _r}
 function loadState0(j){const o=typeof j==='string'?JSON.parse(j):j;S=Object.assign(S,o);S.layout=o.layout?migTab({...DEF5X3,...o.layout}):null;if(S.layout&&S.layout.cardW===50&&S.layout.barOverhang===2&&S.layout.gapX===13){Object.assign(S.layout,{cardW:54,barOverhang:0,gapX:9});S.activePreset=null}
- if(S.layout)for(const k of['barText','footerText'])if(/TABATINGA/.test(S.layout[k]))S.layout[k]='MANAUS';ensureMiolo();cur='miolo:0';selCard=selExtra=null;ctrlsFor=null}
+ if(S.layout)for(const k of['barText','footerText'])if(/TABATINGA/.test(S.layout[k]))S.layout[k]='MANAUS';ensureMiolo();if(!loaded0){loaded0=1;cur='capa'}else if(!seq().some(s=>s.key===cur))cur='capa';selCard=selExtra=null;ctrlsFor=null}
 $('#bSave').onclick=()=>download(new Blob([JSON.stringify(S)],{type:'application/json'}),'revista-projeto.json');
 $('#bOpen').onclick=()=>$('#fOpen').click();
 $('#fOpen').onchange=async e=>{if(e.target.files[0]){loadState(await e.target.files[0].text());dirty();toast('Projeto aberto')}};

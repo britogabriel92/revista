@@ -7,3 +7,6 @@ projeto-*.json
 *.pdf
 *.cdr
 QR CODES/
+android/build/
+android/*.keystore
+android/*.apk

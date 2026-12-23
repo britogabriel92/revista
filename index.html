@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Editor de Revista — Painel</title>
+<title>REVISTA B2BTECH AMAZÔNIA</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1456b8">
@@ -28,7 +28,7 @@ header{display:flex;align-items:center;gap:8px;padding:0 16px}
 header h1{font-size:16px;margin:0 auto 0 0;font-weight:800;letter-spacing:.2px;display:flex;align-items:center;gap:11px;
  color:#0e3a78}
 header h1::before{content:"";width:34px;height:34px;border-radius:11px;flex:none;
- background:linear-gradient(145deg,#6fd0ff,#2b6bff 60%,#6a4bff);box-shadow:0 6px 14px rgba(43,107,255,.45),inset 0 2px 0 rgba(255,255,255,.55),inset 0 -3px 6px rgba(0,0,60,.25);
+ background:url(icons/icon-192.png) center/cover;box-shadow:0 6px 14px rgba(43,107,255,.45),inset 0 2px 0 rgba(255,255,255,.55),inset 0 -3px 6px rgba(0,0,60,.25);
  -webkit-mask:none}
 header h1 small{-webkit-text-fill-color:var(--mut);color:var(--mut);font-weight:600;margin-left:2px;font-size:12px;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.6);box-shadow:inset 0 1px 2px rgba(30,100,190,.15)}
 main{display:grid;grid-template-columns:240px 1fr 360px;gap:12px;min-height:0}
@@ -303,8 +303,8 @@ input[type=checkbox]:checked{box-shadow:inset 0 2px 4px rgba(0,20,80,.5),0 0 12p
  header{overflow:visible;padding:8px 12px!important;gap:10px!important;min-height:56px}
  header::after{display:none}
  #mbar{display:flex;align-items:center;gap:10px;width:100%}
- #mbar .lg{width:36px;height:36px;border-radius:12px;flex:none;background:linear-gradient(145deg,#6fd0ff,#2b6bff 60%,#6a4bff);box-shadow:0 5px 12px rgba(43,107,255,.4),inset 0 2px 0 rgba(255,255,255,.55)}
- #mbar .tt{flex:1;min-width:0;line-height:1.15}#mbar .tt b{display:block;font-size:16px;color:#0e3a78;font-weight:800}#mbar .tt span{font-size:12px;color:var(--mut);font-weight:600}
+ #mbar .lg{width:38px;height:38px;border-radius:11px;flex:none;background:url(icons/icon-192.png) center/cover;box-shadow:0 4px 10px rgba(38,18,11,.35)}
+ #mbar .tt{flex:1;min-width:0;line-height:1.15}#mbar .tt b{display:block;font-size:13px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#0e3a78;font-weight:800}#mbar .tt span{font-size:12px;color:var(--mut);font-weight:600}
  #mbar button{border:0;border-radius:14px;min-width:42px;height:42px;padding:0 12px;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
  #mSyn{font-size:13px!important;background:#e3f6ea;color:#14663a}#mSyn.wa{background:#fff3d6;color:#8a5a00}#mSyn.er{background:#ffe0e0;color:#a11}
  #mMenu{background:linear-gradient(180deg,#2f78e0,#1456b8 55%,#0b2f7a)!important;color:#fff;box-shadow:0 6px 14px rgba(11,47,122,.4)}
@@ -340,7 +340,7 @@ input[type=checkbox]:checked{box-shadow:inset 0 2px 4px rgba(0,20,80,.5),0 0 12p
 <body>
 <div id="app">
  <header class="glass">
-  <h1><span>Editor de Revista</span> <small>200×273 mm</small></h1>
+  <h1><span>REVISTA B2BTECH AMAZÔNIA</span> <small>200×273 mm</small></h1>
   <button id="bBook">Livro…</button>
   <button id="bOpen">Abrir</button><button id="bSave">Salvar projeto</button>
   <button id="bAddImg">+ Imagem</button>
@@ -888,7 +888,7 @@ async function cPull(first){if(CL.busy)return;try{const m=await dMeta();
 async function cEditions(){const fs=await dFiles(true),rem=[...fs.keys()].filter(n=>/^ed-.*\.json$/.test(n)).map(n=>n.slice(3,-5)),loc=await dbAll();
  for(const id of rem.filter(x=>!loc.some(e=>e.id===x))){const t=await dGet('ed-'+id+'.json');if(t)await dbPut('ed:'+id,JSON.parse(await unpack(t)))}
  if(CL.tok)for(const e of loc.filter(e=>!rem.includes(e.id)))await cPushObj('ed-'+e.id+'.json',e)}
-function cSoon(){clearTimeout(CL.t);if(CL.tok)CL.t=setTimeout(cPush,4000)}
+function cSoon(){clearTimeout(CL.t);if(CL.tok)CL.t=setTimeout(cPush,2000)}
 function cStat(){const el=$('#clChip');if(!el)return;const t=CL.at?new Date(CL.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
  if(CL.err){el.className='er';el.textContent='GitHub: erro — toque'}else if(!CL.tok){el.className='wa';el.textContent='Somente leitura — ativar edição'}else{el.className='ok';el.textContent='GitHub '+(CL.busy?'salvando…':'sincronizado '+t)}}
 async function cDiag(){const o=['Aparelho: '+CL.dev,'Empresas aqui: '+cnt(S),'Token: '+(CL.tok?'salvo neste aparelho':'não (somente leitura)'),'Último erro: '+(CL.err||'nenhum')];
@@ -905,7 +905,7 @@ function cDialog(){dlg('<h3>Projeto no GitHub</h3><p style="font-size:13px;margi
  if(g('clSet'))g('clSet').onclick=async()=>{const v=g('clTok').value.trim();if(!v)return;try{const r=await fetch(API,{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+v}});const j=await r.json();if(!r.ok)throw new Error('token recusado');if(!(j.permissions&&j.permissions.push))throw new Error('esse token não tem permissão de escrita');CL.tok=v;localStorage.rev_gh=v;CL.err='';$('#dlg').close();cStat();toast('Salvamento ativado');S.savedAt=S.savedAt||Date.now();await cPull(true);await cPush()}catch(e){toast('Erro: '+e.message)}};
  cDiag().then(t=>{const e=g('clDbg');if(e)e.textContent=t})})}
 function cInit(){const el=document.createElement('button');el.id='clChip';el.onclick=()=>cDialog();$('#sbar').append(el);cStat();
- cPull(true);setInterval(()=>{if(!document.hidden)cPull()},CL.tok?20000:60000);addEventListener('focus',()=>cPull())}
+ cPull(true);setInterval(()=>{if(!document.hidden)cPull()},CL.tok?6000:15000);addEventListener('focus',()=>cPull())}
 addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveT);persist()}});addEventListener('pagehide',()=>{clearTimeout(saveT);persist()});
 async function restoreMenu(){const ks=(await kkeys('snap:')).reverse();dlg('<h3>Restaurar versão anterior</h3><p style="margin:0 0 10px;font-size:12px;opacity:.8">Cópias automáticas do navegador (a cada 5 min de edição). A versão atual é salva antes de restaurar.</p>'+(ks.length?ks.map(k=>'<button class="rs" data-k="'+k+'" style="display:block;width:100%;margin:4px 0">'+new Date(+k.slice(5)).toLocaleString('pt-BR')+'</button>').join(''):'<p>Nenhuma cópia ainda.</p>'),()=>{$('#dlgBody').querySelectorAll('.rs').forEach(b=>b.onclick=async()=>{await kput('snap:'+Date.now(),JSON.stringify(S));loadState(await kget(b.dataset.k));$('#dlg').close();dirty();toast('Versão restaurada')})})}
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
@@ -1154,7 +1154,7 @@ async function seedLive(){try{const im=new Image();await new Promise((r,j)=>{im.
 if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 function mobileSheet(){
  const hd=document.querySelector('header'),bar=document.createElement('div');bar.id='mbar';
- bar.innerHTML='<i class="lg"></i><div class="tt"><b>Revista</b><span id="mEd"></span></div><button id="mSyn"></button><button id="mMenu" aria-label="Menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="#fff"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>';hd.prepend(bar);
+ bar.innerHTML='<i class="lg"></i><div class="tt"><b>REVISTA B2BTECH AMAZÔNIA</b><span id="mEd"></span></div><button id="mSyn"></button><button id="mMenu" aria-label="Menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="#fff"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>';hd.prepend(bar);
  const sh=document.createElement('div');sh.id='msheet';const bk=document.createElement('div');bk.id='mback';document.body.append(bk,sh);
  const I=p=>'<svg viewBox="0 0 24 24">'+p+'</svg>';
  const A=[['bOpen','Abrir',I('<path d="M3 7h6l2 2h10v10H3z"/>')],['bSave','Salvar arquivo',I('<path d="M5 3h12l3 3v15H5z"/><path d="M8 3v6h8V3"/>')],['bBook','Formato do livro',I('<path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/>')],['bAddImg','+ Imagem',I('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>')],['bShelf','Revistas finalizadas',I('<path d="M4 20V8M9 20V4M14 20V10M19 20V6"/>')],['bFlip','Leitura 3D',I('<path d="M4 5h7v14H4zM13 5h7v14h-7z"/>')],['bFinal','Finalizar edição',I('<path d="m5 13 4 4L19 7"/>'),1],['bExp','Exportar PDF',I('<path d="M12 4v11m-4-4 4 4 4-4M5 20h14"/>'),1]];

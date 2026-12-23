@@ -721,10 +721,10 @@ function rtxtLayout(e){const items=[],K=e.k||1,col=e.color||'#000000';let y=e.y,
 function removeInfoPages(){const L=S.layout,per=L.cols*L.rows,n=S.pages.miolo.filter(p=>p.fixed).length;if(!n)return;
  const nc={};for(const k of Object.keys(S.cards))nc[+k-n*per]=S.cards[k];S.cards=nc;S.pages.miolo=S.pages.miolo.filter(p=>!p.fixed);S.mioloMin=S.pages.miolo.length}
 function addInfoPages(){const L=S.layout;if(!L)return toast('Sem layout');if(S.pages.miolo.some(p=>p.fixed==='info'))return toast('Páginas já existem');
- const per=L.cols*L.rows,sb=safeBox(L,S.book),n=2,old=S.cards,nc={};
+ const per=L.cols*L.rows,sb0=safeBox(L,S.book),sb={x:sb0.x+5,y:sb0.y+4,w:sb0.w-10,h:sb0.h-8},n=2,old=S.cards,nc={};
  for(const k of Object.keys(old))nc[+k+n*per]=old[k];S.cards=nc;
  const mk=()=>({fixed:'info',removed:per,extras:[]});S.pages.miolo.unshift(mk(),mk());S.mioloMin=S.pages.miolo.length;
- const X=sb.x+4,W=sb.w-8,P=(r,o)=>Object.assign({r},o||{}),T=(pg,e)=>{e.id='e'+Date.now()+Math.random().toString(36).slice(2,6);e.x=e.x??X;e.y=e.y??sb.y+2;e.w=e.w??W;pg.extras.push(e);return e};
+ const X=sb.x+6,W=sb.w-12,P=(r,o)=>Object.assign({r},o||{}),T=(pg,e)=>{e.id='e'+Date.now()+Math.random().toString(36).slice(2,6);e.x=e.x??X;e.y=e.y??sb.y+2;e.w=e.w??W;pg.extras.push(e);return e};
  const bars=pg=>{[sb.x,sb.x+sb.w-.7].forEach(x=>T(pg,{type:'box',x,y:sb.y,w:.7,h:sb.h,sides:'tblr',lw:.35,color:'#000000'}))};
  const fit=(pg,e)=>{for(let k=1;k>.6;k-=.02){e.k=k;const h=rtxtLayout(e).h;if(h<=sb.h-4){e.h=h;return}}e.h=rtxtLayout(e).h};
  const A=S.pages.miolo[0],B=S.pages.miolo[1];bars(A);bars(B);
@@ -773,6 +773,7 @@ function addInfoPages(){const L=S.layout;if(!L)return toast('Sem layout');if(S.p
   P('**MKT AMAZÔNIA**',{a:'r',g:3,s:11.5})]});
  const placeB=k=>{eB.k=k;eB.h=rtxtLayout(eB).h;const y2=eB.y+eB.h+4;bb.k=k;bb.y=y2+2;bb.h=rtxtLayout(bb).h;boxB.y=y2;boxB.h=bb.h+4;cc.k=k;cc.y=y2+bb.h+9;cc.h=rtxtLayout(cc).h;return cc.y+cc.h};
  for(let k=1;k>.6;k-=.02)if(placeB(k)<=sb.y+sb.h-1)break;
+ [A,B].forEach(pg=>{const c=pg.extras.filter(e=>e.w!==.7),t=Math.min(...c.map(e=>e.y)),b=Math.max(...c.map(e=>e.y+e.h)),d=r2(((sb.y+sb.h-b)-(t-sb.y))/2);c.forEach(e=>e.y=r2(e.y+d))});
  cur='miolo:0';selCard=selExtra=selImg=null;dirty();toast('Folha frente/verso adicionada no início do miolo');return{A:A.extras.map(e=>[e.type,e.y,e.h,e.k]),B:B.extras.map(e=>[e.type,e.y,e.h,e.k])}}
 
 /* ============ extras / avisos ============ */
@@ -1092,7 +1093,7 @@ function cDialog(){dlg('<h3>Projeto no GitHub</h3><p style="font-size:13px;margi
  if(g('clSet'))g('clSet').onclick=async()=>{const v=g('clTok').value.trim();if(!v)return;try{const r=await fetch(API,{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+v}});const j=await r.json();if(!r.ok)throw new Error('token recusado');if(!(j.permissions&&j.permissions.push))throw new Error('esse token não tem permissão de escrita');CL.tok=v;localStorage.rev_gh=v;CL.err='';$('#dlg').close();cStat();toast('Salvamento ativado');S.savedAt=S.savedAt||Date.now();await cPull(true);await cPush()}catch(e){toast('Erro: '+e.message)}};
  cDiag().then(t=>{const e=g('clDbg');if(e)e.textContent=t})})}
 function cInit(){const el=document.createElement('button');el.id='clChip';el.onclick=()=>cDialog();$('#sbar').append(el);cStat();
- cPull(true).then(()=>{if(CL.tok&&S.layout&&cnt(S)>20){const has=S.pages.miolo.some(p=>p.fixed);if((!S.infoDone&&!has)||(has&&S.infoV!==3)){if(has)removeInfoPages();S.infoDone=true;S.infoV=3;addInfoPages()}}});setInterval(()=>{if(!document.hidden)cPull()},CL.tok?6000:15000);addEventListener('focus',()=>cPull())}
+ cPull(true).then(()=>{if(CL.tok&&S.layout&&cnt(S)>20){const has=S.pages.miolo.some(p=>p.fixed);if((!S.infoDone&&!has)||(has&&S.infoV!==4)){if(has)removeInfoPages();S.infoDone=true;S.infoV=4;addInfoPages()}}});setInterval(()=>{if(!document.hidden)cPull()},CL.tok?6000:15000);addEventListener('focus',()=>cPull())}
 addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveT);persist()}});addEventListener('pagehide',()=>{clearTimeout(saveT);persist()});
 async function restoreMenu(){const ks=(await kkeys('snap:')).reverse();dlg('<h3>Restaurar versão anterior</h3><p style="margin:0 0 10px;font-size:12px;opacity:.8">Cópias automáticas do navegador (a cada 5 min de edição). A versão atual é salva antes de restaurar.</p>'+(ks.length?ks.map(k=>'<button class="rs" data-k="'+k+'" style="display:block;width:100%;margin:4px 0">'+new Date(+k.slice(5)).toLocaleString('pt-BR')+'</button>').join(''):'<p>Nenhuma cópia ainda.</p>'),()=>{$('#dlgBody').querySelectorAll('.rs').forEach(b=>b.onclick=async()=>{await kput('snap:'+Date.now(),JSON.stringify(S));loadState(await kget(b.dataset.k));$('#dlg').close();dirty();toast('Versão restaurada')})})}
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}

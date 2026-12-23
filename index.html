@@ -1157,7 +1157,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261223172820';
+const BUILD='20261223173255';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
@@ -1330,14 +1330,14 @@ $('#bExp').onclick=()=>dlg(`<h3>Exportar PDF</h3><p class="hint">Todos com sangr
  $('#dlgBody').onclick=e=>{const x=e.target.dataset.x;if(x){$('#dlg').close();runExport(x)}}});
 
 /* ============ leitura 3D (flipbook HTML) ============ */
-async function pageJpeg(key,pxmm){const B=S.book,{items}=layoutPage(key),W=B.w,H=B.h;
+async function pageJpeg(key,pxmm,q=.88){const B=S.book,{items}=layoutPage(key),W=B.w,H=B.h;
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W*pxmm}" height="${H*pxmm}" viewBox="0 0 ${W} ${H}"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" overflow="hidden">${itemsSvg(items,true)}</svg></svg>`;
  const im=new Image();await new Promise((res,rej)=>{im.onload=res;im.onerror=rej;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
- const c=document.createElement('canvas');c.width=Math.round(W*pxmm);c.height=Math.round(H*pxmm);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.88)}
+ const c=document.createElement('canvas');c.width=Math.round(W*pxmm);c.height=Math.round(H*pxmm);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
 $('#bFlip').onclick=async()=>{toast('Renderizando páginas…');busy(true,'Preparando leitura 3D…');try{
  const keys=seq().map(s=>s.key);if(keys.length%2){keys.splice(keys.length-2,0,null)}
  const blank=()=>{const c=document.createElement('canvas');c.width=10;c.height=10;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,10,10);return c.toDataURL('image/jpeg')};
- const pages=[];for(const k of keys)pages.push(k?await pageJpeg(k,5):blank());
+ const hq=matchMedia('(pointer:coarse)').matches?7:11,pages=[];for(const k of keys)pages.push(k?await pageJpeg(k,hq,.93):blank());
  openFlip(flipHtml(pages,S.book.w,S.book.h));toast('Leitura 3D pronta')}catch(e){toast('Erro: '+e.message);console.error(e)}finally{busy(false)}};
 function openFlip(html,full){document.getElementById('flipOv')?.remove();const o=document.createElement('div');o.id='flipOv';o.style.cssText='position:fixed;inset:0;z-index:200;background:#0a121c';
  const f=document.createElement('iframe');f.style.cssText='width:100%;height:100%;border:0';f.srcdoc=html;const x=document.createElement('button');x.textContent='✕ Fechar';x.style.cssText='position:absolute;top:10px;left:10px;z-index:2';x.onclick=()=>{o.remove();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};

@@ -972,7 +972,7 @@ async function cPull(first){if(CL.busy)return;try{const m=await dMeta();
     let win=!CL.tok?true:CL.base?!localNewer:rc>=lc;if(rc*2<lc)win=false; // sem token = aparelho só leitura: o GitHub sempre vence
     if(win){if(first)toast('Carregando projeto…');await kput('snap:'+Date.now(),JSON.stringify(S));const c=cur0();loadState(await unpack(t));S.savedAt=rv;BK.prev=JSON.stringify(S);CL.rev=rv;setBase(rv);await kput('proj',BK.prev);cur0(c);dirty();toast('Projeto atualizado ('+rc+' empresas)')}
     else if(CL.tok){setBase(rv);CL.busy=false;S.savedAt=Date.now();await cPush()}}finally{CL.busy=false}}}
-  if(first||!CL.edAt||Date.now()-CL.edAt>(CL.tok?60000:600000)){CL.edAt=Date.now();try{await cEditions()}catch(e){}} // API sem token tem limite de 60/h: não pode quebrar a sincronia do projetoCL.err='';CL.at=Date.now()}catch(e){CL.err=String(e.message||e);CL.busy=false}cStat()}
+  if(first||!CL.edAt||Date.now()-CL.edAt>(CL.tok?60000:600000)){CL.edAt=Date.now();try{await cEditions()}catch(e){}}/*API sem token: limite 60/h, não pode quebrar a sincronia*/CL.err='';CL.at=Date.now()}catch(e){CL.err=String(e.message||e);CL.busy=false}cStat()}
 async function cEditions(){const fs=await dFiles(true),rem=[...fs.keys()].filter(n=>/^ed-.*\.json$/.test(n)).map(n=>n.slice(3,-5)),loc=await dbAll();
  for(const id of rem.filter(x=>!loc.some(e=>e.id===x))){const t=await dGet('ed-'+id+'.json');if(t)await dbPut('ed:'+id,JSON.parse(await unpack(t)))}
  if(CL.tok)for(const e of loc.filter(e=>!rem.includes(e.id)))await cPushObj('ed-'+e.id+'.json',e)}

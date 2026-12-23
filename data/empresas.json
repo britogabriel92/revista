@@ -1445,7 +1445,8 @@
   "maps": "https://www.google.com/maps/search/?api=1&query=Av.+Constantino+Nery,+5103+-+Flores,+Manaus+-+AM",
   "addr": "Av. Constantino Nery, 5103 - Flores, Manaus - AM",
   "email": "",
-  "cat": "Churrascaria"
+  "cat": "Churrascaria",
+  "v": 2
  },
  "157": {
   "name": "Peixaria do Leite - B. Suframa",

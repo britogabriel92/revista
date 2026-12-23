@@ -713,7 +713,9 @@ function fitText(items,t,x,y,w,h,fg,maxPt,pad=2){let sz=maxPt,lines=[];
  lines.forEach((l,i)=>items.push({t:'text',text:l,x:x+w/2,y:t0+i*lh+lh/2+.716*sz*25.4/72/2,size:sz,fill:fg,align:'c'}))}
 function coverLayout(o){const B=S.book,c=ensureCover(),items=[],g=c.gap,x0=c.mL,iw=B.w-c.mL-c.mR,y0=c.mT,ih=B.h-c.mT-c.mB,cr=Math.max(0,c.rad),R=[cr,cr,cr,cr],sg=1.5,sr=Math.min(cr,1.5),SR=[sr,sr,sr,sr];
  const cell=(id,x,y,w,h)=>{const d=c.cells[id]||{},bg=d.bg||c.adBg,fg=d.fg||c.adFg;items.push({t:'rect',x,y,w,h,fill:bg,r:R,href:d.qid?QR_BASE+d.qid:undefined});if(o.light)return;
-  if(d.logo){const s=Math.min((w-4)/d.lw,(h-4)/d.lh);items.push({t:'img',src:d.logo,x:x+(w-d.lw*s)/2,y:y+(h-d.lh*s)/2,w:d.lw*s,h:d.lh*s})}
+  const LL=S.layout||{},qw=LL.qrW||10,qh=LL.qrH||10,qy=y+h-qh-2,ah=d.qid?qy-y-3:h-4;/* logo sobe e encolhe p/ caber o QR (mesmo tamanho do miolo) */
+  if(d.qid&&!o.light){items.push({t:'rect',x:x+w/2-qw/2,y:qy,w:qw,h:qh,fill:LL.qrBg||'#ffffff'});items.push(...qrRects(QR_BASE+d.qid,x+w/2-qw/2,qy,qw,qh))}
+  if(d.logo){const s=Math.min((w-4)/d.lw,ah/d.lh),by=d.qid?y+2:y;items.push({t:'img',src:d.logo,x:x+(w-d.lw*s)/2,y:d.qid?by+(ah-d.lh*s)/2:y+(h-d.lh*s)/2,w:d.lw*s,h:d.lh*s})}
   else fitText(items,d.text!=null?d.text:c.adText,x,y,w,h,fg,c.adSize)};
  const strip=(id,x,y,w)=>{const d=c.cells[id]||{};items.push({t:'rect',x,y,w,h:c.catH,fill:d.catBg||c.catBg,r:SR});if(!o.light)fitText(items,d.cat!=null?d.cat:c.catText,x,y,w,c.catH,d.catFg||c.catFg,8,.8)};
  const row=(p,n,y,catTop)=>{const cw=(iw-(n-1)*g)/n,ch=Math.min(cw,c.cellMaxH);for(let i=0;i<n;i++){const x=x0+i*(cw+g);if(catTop){strip(p+i,x,y,cw);cell(p+i,x,y+c.catH+sg,cw,ch)}else{cell(p+i,x,y,cw,ch);strip(p+i,x,y+ch+sg,cw)}}};
@@ -794,7 +796,7 @@ function voucherLayout(o,side){const B=S.book,L=S.layout,sb0=safeBox(L,B),sx=sb0
  return items}
 
 /* insercao automatica na capa: data/capa.json (ordem t0..t4,b0..b4) + data/empresas.json */
-async function applyCapa(){try{const J=u=>fetch(u,{cache:'no-cache'}).then(r=>r.json()),[cap,emp]=await Promise.all([J('data/capa.json'),J('data/empresas.json')]),sig=JSON.stringify(cap)+cap.map(x=>(emp[x.id]||{}).logo+(emp[x.id]||{}).pbg).join();if(S.capaSig===sig)return false;
+async function applyCapa(){try{const J=u=>fetch(u,{cache:'no-cache'}).then(r=>r.json()),[cap,emp]=await Promise.all([J('data/capa.json'),J('data/empresas.json')]),sig=JSON.stringify(cap)+cap.map(x=>(emp[x.id]||{}).logo+(emp[x.id]||{}).pbg+((emp[x.id]||{}).v||'')).join();if(S.capaSig===sig)return false;
  const c=ensureCover();c.topN=5;c.botN=5;
  for(let i=0;i<cap.length&&i<10;i++){const e=emp[cap[i].id];if(!e)continue;const id=(i<5?'t':'b')+(i%5);
   const im=await new Promise(r=>{const m=new Image();m.onload=()=>r(m);m.onerror=()=>r(null);m.src=e.logo});if(!im)continue;
@@ -1159,7 +1161,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261223170832';
+const BUILD='20261223171137';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();

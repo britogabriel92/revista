@@ -666,7 +666,11 @@ function layoutPage(key,o={}){
   tabItems(key,L,B,pg,items);
   if(L.footerOn&&!pg.fixed){const fbg=L.autoBar?fa:L.footerBg,ffg=L.autoBar?contrast(fa):L.footerColor;
    items.push({t:'rect',x:-b,y:H-L.footerH,w:W+2*b,h:L.footerH+b,fill:fbg});
-   if(L.footerText&&!o.light)items.push({t:'text',text:L.footerText,x:W/2,y:H-L.footerH/2+.716*L.footerFont*25.4/72/2,size:L.footerFont,fill:ffg,align:'c'})}
+   if(L.footerText&&!o.light){const fy=H-L.footerH/2+.716*L.footerFont*25.4/72/2;
+    if(L.footerText==='MANAUS'){/* slogan: palavras em vermelho com contorno branco; resto contrasta com a barra */
+     const seg=[['AS EMPRESAS MAIS ',0],['VISÍVEIS',1],[', MAIS ',0],['PROCURADAS',1],[' E ',0],['PREFERIDAS',1],[' DO AMAZONAS',0]],full=seg.map(x=>x[0]).join(''),sz=fitPt(full,W-40,Math.min(L.footerFont,13)),ro=Math.max(.15,sz*.02),y=H-L.footerH/2+.716*sz*25.4/72/2;let x=(W-textW(full,sz))/2;
+     for(const[t0,r]of seg){const t=t0.trim(),x0=x;x+=textW(t0.slice(0,t0.length-t0.trimStart().length),sz);if(r){for(let k=0;k<12;k++){const q=k*Math.PI/6;items.push({t:'text',text:t,x:x+Math.cos(q)*ro,y:y+Math.sin(q)*ro,size:sz,fill:'#ffffff',align:'l'})}items.push({t:'text',text:t,x,y,size:sz,fill:'#e00000',align:'l'})}else items.push({t:'text',text:t,x,y,size:sz,fill:ffg,align:'l'});x=x0+textW(t0,sz)}}
+    else items.push({t:'text',text:L.footerText,x:W/2,y:fy,size:L.footerFont,fill:ffg,align:'c'})}}
  }
  (pg.extras||[]).forEach(e=>{
   if(e.type==='img'&&e.src&&!o.light){items.push({t:'img',src:e.src,x:e.x,y:e.y,w:e.w,h:e.h,id:e.id});}
@@ -1155,7 +1159,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261223170427';
+const BUILD='20261223170832';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();

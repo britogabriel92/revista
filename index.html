@@ -1157,7 +1157,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261223172431';
+const BUILD='20261223172505';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
@@ -1474,14 +1474,14 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()===
 const PF=[['wa','WhatsApp (só números com DDD)'],['ig','Instagram (@usuário ou link)'],['fb','Facebook (link)'],['site','Site (link)'],['addr','Endereço']];
 async function pendLoad(){const g=async n=>{try{const r=await fetch(API+'/contents/data/'+n+'?ref=main',{cache:'no-cache',headers:{Accept:'application/vnd.github.raw',...(CL.tok?{Authorization:'Bearer '+CL.tok}:{})}});if(r.ok)return r.json()}catch(e){}return fetch('data/'+n,{cache:'no-cache'}).then(r=>r.json())};
  const[cap,emp]=await Promise.all([g('capa.json'),g('empresas.json')]);return cap.map(c=>({id:c.id,cat:c.cat,e:emp[c.id]||{}})).filter(x=>x.e.name)}
-function pendMissing(e){return PF.filter(([k])=>!String(e[k]||'').trim())}
+function pendMissing(e){return PF.filter(([k])=>!String(e[k]||'').trim()&&!(k==='addr'&&e.maps))}
 async function pendOpen(){dlg('<h3>Pendências</h3><p style="font-size:13px">Carregando…</p>');let L;try{L=await pendLoad()}catch(er){dlg('<h3>Pendências</h3><p>Erro ao carregar: '+esc(er.message)+'</p>');return}
  const rows=L.map(x=>({...x,m:pendMissing(x.e)})).filter(x=>x.m.length||x.e.obs),n=L.reduce((a,x)=>a+pendMissing(x.e).length,0);
  $('#bPend').dataset.n=n;
  dlg('<h3>Pendências'+(n?' — '+n+' dado'+(n>1?'s':'')+' faltando':' — nada faltando ✔')+'</h3><div id="pendL" style="max-height:62vh;overflow:auto;font-size:13px">'+(rows.map(x=>'<div class="pe" data-id="'+x.id+'" style="border:1px solid var(--bd,#cfe0f5);border-radius:10px;padding:10px;margin:0 0 10px"><b>'+esc(x.e.name)+'</b> <span style="color:#667">· '+esc(x.cat)+'</span>'+(x.e.obs?'<div style="color:#8a5a00;margin:4px 0">⚠ '+esc(x.e.obs)+'</div>':'')+
   x.m.map(([k,l])=>'<div class="f t" style="margin-top:6px"><label>'+l+'</label><input type="text" data-k="'+k+'" placeholder="preencher"></div>').join('')+
   (x.m.length?'<div style="margin-top:8px"><button class="sm pesv">Salvar</button> <span class="pemsg" style="font-size:12px"></span></div>':'')+'</div>').join('')||'<p>Nenhuma pendência nas empresas da capa.</p>')+'</div>'+
-  '<p style="font-size:12px;color:#667">Salvar grava em data/empresas.json no GitHub (precisa do token) e a landing atualiza em ~1 min.</p><div style="text-align:right"><button class="sm" onclick="document.getElementById(\'dlg\').close()">Fechar</button></div>',
+  '<p style="font-size:12px;color:#667">Salvar grava em data/empresas.json no GitHub (precisa do token) e a landing atualiza em ~1 min.</p>',
   ()=>{$('#pendL').onclick=async ev=>{const b=ev.target.closest('.pesv');if(!b)return;const box=b.closest('.pe'),id=box.dataset.id,msg=box.querySelector('.pemsg'),ch={};
    box.querySelectorAll('input[data-k]').forEach(i=>{let v=i.value.trim();if(!v)return;const k=i.dataset.k;if(k==='wa'){const d=v.replace(/\D/g,'');if(d.length<10){msg.textContent='WhatsApp inválido';return}v='https://api.whatsapp.com/send?phone='+(d.startsWith('55')&&d.length>=12?d:'55'+d)}
     else if(k==='ig'&&!/^https?:/.test(v))v='https://www.instagram.com/'+v.replace('@','').replace(/\/$/,'')+'/';else if((k==='fb'||k==='site')&&!/^https?:/.test(v))v='https://'+v;ch[k]=v});

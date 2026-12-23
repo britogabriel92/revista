@@ -16,7 +16,7 @@ body{background:linear-gradient(160deg,var(--bg1,var(--bg)),var(--bg2,var(--bg))
 h1{text-align:center;font-size:22px;margin:14px 20px 16px;font-weight:700}
 .links{display:grid;gap:14px;padding:0 18px}
 a.l{display:flex;align-items:center;gap:14px;height:68px;padding:0 24px 0 9px;border-radius:999px;color:var(--fg);text-decoration:none;font-weight:500;font-size:17px;white-space:nowrap;
- background:linear-gradient(120deg,var(--c1),var(--c2));border:1px solid rgba(255,255,255,.4);box-shadow:0 10px 30px rgba(0,30,90,.22),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -8px 18px rgba(255,255,255,.08);
+ background:linear-gradient(120deg,var(--c1),var(--c2));border:2px solid var(--d,rgba(255,255,255,.4));box-shadow:0 12px 24px -6px rgba(0,0,0,.38),0 3px 8px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -8px 18px rgba(255,255,255,.08);
  position:relative;overflow:hidden;transition:transform .15s}
 a.l::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.42),rgba(255,255,255,.14) 70%,rgba(255,255,255,.22));backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);z-index:0}
 a.l>*{position:relative;z-index:1}
@@ -54,6 +54,7 @@ const lab={wa:D=>D.wa.startsWith('http')?phone(D.wa):'WhatsApp',ig:D=>'@'+handle
 const short=a=>{let s=a.replace(/\b\d{5}-?\d{3}\b/g,'').split(/\s[-–—]\s|,\s*(?=[A-ZÀ-Ú][^,]*,)/)[0].replace(/\s+/g,' ').trim();return s.length>34?s.slice(0,33).trim()+'…':s};
 // local do Google Maps: nome do lugar e coordenadas vindos do link
 const place=u=>{if(!u)return{};const nm=(u.match(/\/place\/([^/@?]+)/)||[])[1],ll=u.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/)||u.match(/@(-?[\d.]+),(-?[\d.]+)/);let name='';try{name=decodeURIComponent((nm||'').replace(/\+/g,' '))}catch(e){}return{name,ll:ll?ll[1]+','+ll[2]:''}};
+const dk=h=>{h=h.replace('#','');return '#'+[0,2,4].map(k=>Math.round(parseInt(h.substr(k,2),16)*.68).toString(16).padStart(2,'0')).join('')};
 function render(D){
  D=Object.assign({name:'Nome da Empresa',bg:'#26247B',pbg:'',logo:'',wa:'',fb:'',ig:'',site:'',maps:'',addr:''},D);
  const P=place(D.maps),addr=D.addr||P.name;
@@ -66,7 +67,7 @@ function render(D){
  if(D.logo)document.getElementById('hero').innerHTML='<img alt="" src="'+esc(D.logo)+'">';else document.getElementById('hero').style.display='none';
  let h='<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="ig" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA75"/><stop offset=".3" stop-color="#FA7E1E"/><stop offset=".55" stop-color="#D62976"/><stop offset=".8" stop-color="#962FBF"/><stop offset="1" stop-color="#4F5BD5"/></linearGradient><linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0A84FF"/><stop offset="1" stop-color="#5E5CE6"/></linearGradient></defs></svg>';
  for(const t of['wa','ig','fb','st','ad']){const v=t==='ad'?(D.maps||addr):t==='st'?D.site:D[t];if(!v)continue;const u=t==='ad'?(D.maps||url('ad',addr)):url(t,v),i=IC[t];
-  h+='<a class="l" style="--c1:'+i.c[0]+'8c;--c2:'+i.c[i.c.length-1]+'59" href="'+esc(u)+'" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24">'+i.s+'</svg></span><span>'+esc(t==='ad'?(addr?short(addr):'Como chegar'):lab[t](D))+'</span></a>'}
+  h+='<a class="l" style="--c1:'+i.c[0]+'8c;--c2:'+i.c[i.c.length-1]+'59;--d:'+dk(i.c[0])+'" href="'+esc(u)+'" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24">'+i.s+'</svg></span><span>'+esc(t==='ad'?(addr?short(addr):'Como chegar'):lab[t](D))+'</span></a>'}
  document.getElementById('ln').innerHTML=h;
  const mq=P.ll||addr;if(mq)document.getElementById('mp').innerHTML='<iframe loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q='+encodeURIComponent(mq)+'&z=16&output=embed"></iframe>';else document.getElementById('mp').remove()}
 const slug=q.get('c');

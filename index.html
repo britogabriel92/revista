@@ -708,7 +708,7 @@ function fitText(items,t,x,y,w,h,fg,maxPt,pad=2){let sz=maxPt,lines=[];
  const lh=sz*25.4/72*1.15,t0=y+(h-lines.length*lh)/2;
  lines.forEach((l,i)=>items.push({t:'text',text:l,x:x+w/2,y:t0+i*lh+lh/2+.716*sz*25.4/72/2,size:sz,fill:fg,align:'c'}))}
 function coverLayout(o){const B=S.book,c=ensureCover(),items=[],g=c.gap,x0=c.mL,iw=B.w-c.mL-c.mR,y0=c.mT,ih=B.h-c.mT-c.mB,cr=Math.max(0,c.rad),R=[cr,cr,cr,cr],sg=1.5,sr=Math.min(cr,1.5),SR=[sr,sr,sr,sr];
- const cell=(id,x,y,w,h)=>{const d=c.cells[id]||{},bg=d.bg||c.adBg,fg=d.fg||c.adFg;items.push({t:'rect',x,y,w,h,fill:bg,r:R});if(o.light)return;
+ const cell=(id,x,y,w,h)=>{const d=c.cells[id]||{},bg=d.bg||c.adBg,fg=d.fg||c.adFg;items.push({t:'rect',x,y,w,h,fill:bg,r:R,href:d.qid?QR_BASE+d.qid:undefined});if(o.light)return;
   if(d.logo){const s=Math.min((w-4)/d.lw,(h-4)/d.lh);items.push({t:'img',src:d.logo,x:x+(w-d.lw*s)/2,y:y+(h-d.lh*s)/2,w:d.lw*s,h:d.lh*s})}
   else fitText(items,d.text!=null?d.text:c.adText,x,y,w,h,fg,c.adSize)};
  const strip=(id,x,y,w)=>{const d=c.cells[id]||{};items.push({t:'rect',x,y,w,h:c.catH,fill:d.catBg||c.catBg,r:SR});if(!o.light)fitText(items,d.cat!=null?d.cat:c.catText,x,y,w,c.catH,d.catFg||c.catFg,8,.8)};
@@ -789,6 +789,17 @@ function voucherLayout(o,side){const B=S.book,L=S.layout,sb0=safeBox(L,B),sx=sb0
  Tx(t1,tx0,by+bannerH/2-1.2,Math.min(p1,p2),'#26331a','l');Tx(t2,tx0,by+bannerH/2+4.2,Math.min(p1,p2),'#26331a','l');
  return items}
 
+/* insercao automatica na capa: data/capa.json (ordem t0..t4,b0..b4) + data/empresas.json */
+async function applyCapa(){try{const J=u=>fetch(u,{cache:'no-cache'}).then(r=>r.json()),[cap,emp]=await Promise.all([J('data/capa.json'),J('data/empresas.json')]),sig=JSON.stringify(cap)+cap.map(x=>(emp[x.id]||{}).logo+(emp[x.id]||{}).pbg).join();if(S.capaSig===sig)return false;
+ const c=ensureCover();c.topN=5;c.botN=5;
+ for(let i=0;i<cap.length&&i<10;i++){const e=emp[cap[i].id];if(!e)continue;const id=(i<5?'t':'b')+(i%5);
+  const im=await new Promise(r=>{const m=new Image();m.onload=()=>r(m);m.onerror=()=>r(null);m.src=e.logo});if(!im)continue;
+  const k=Math.min(1,800/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);const x=cv.getContext('2d');x.drawImage(im,0,0,cv.width,cv.height);
+  const p=x.getImageData(2,2,1,1).data,bg='#'+[p[0],p[1],p[2]].map(v=>v.toString(16).padStart(2,'0')).join('');
+  c.cells[id]=Object.assign(c.cells[id]||{},{logo:cv.toDataURL('image/jpeg',.92),lw:cv.width,lh:cv.height,cat:cap[i].cat,bg,qid:cap[i].id,name:e.name})}
+ const ids=new Set(cap.map(x=>x.id)),nm=new Set(cap.map(x=>emp[x.id]&&naz(emp[x.id].name)));
+ for(const k of Object.keys(S.cards)){const cd=S.cards[k];if(cd&&(ids.has(cd.qid)||nm.has(naz(cd.name||''))))delete S.cards[k]}
+ S.capaSig=sig;sortCards();return true}catch(e){return false}}
 /* ============ SVG ============ */
 let cpn=0;const urlCache=new Map();
 function blobUrl(d){if(urlCache.has(d))return urlCache.get(d);const[h,b]=d.split(','),m=/:(.*?);/.exec(h)[1],s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
@@ -1144,7 +1155,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261223163934';
+const BUILD='20261223170231';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
@@ -1221,7 +1232,7 @@ function cDialog(){dlg('<h3>Projeto no GitHub</h3><p style="font-size:13px;margi
  if(g('clSet'))g('clSet').onclick=async()=>{const v=g('clTok').value.trim();if(!v)return;try{const r=await fetch(API,{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+v}});const j=await r.json();if(!r.ok)throw new Error('token recusado');if(!(j.permissions&&j.permissions.push))throw new Error('esse token não tem permissão de escrita');CL.tok=v;localStorage.rev_gh=v;CL.err='';$('#dlg').close();cStat();toast('Salvamento ativado');S.savedAt=S.savedAt||Date.now();await cPull(true);await cPush()}catch(e){toast('Erro: '+e.message)}};
  cDiag().then(t=>{const e=g('clDbg');if(e)e.textContent=t})})}
 function cInit(){const el=document.createElement('button');el.id='clChip';el.onclick=()=>cDialog();$('#sbar').append(el);cStat();
- cPull(true).then(()=>{if(CL.tok&&S.layout&&cnt(S)>20){if(!S.vouchOn)S.vouchOn=true;dirty();const has=S.pages.miolo.some(p=>p.fixed==='info');if((!S.infoDone&&!has)||(has&&S.infoV!==4)){if(has)removeInfoPages();S.infoDone=true;S.infoV=4;addInfoPages()}}});setInterval(()=>{if(!document.hidden)cPull()},CL.tok?5000:90000)/* sem token a API tem limite de 60/h: 1 consulta a cada 90 s + ao voltar ao app */;addEventListener('focus',()=>cPull())}
+ cPull(true).then(()=>{if(CL.tok&&S.layout&&cnt(S)>20){if(!S.vouchOn)S.vouchOn=true;dirty();applyCapa().then(ch=>{if(ch)dirty()});const has=S.pages.miolo.some(p=>p.fixed==='info');if((!S.infoDone&&!has)||(has&&S.infoV!==4)){if(has)removeInfoPages();S.infoDone=true;S.infoV=4;addInfoPages()}}});setInterval(()=>{if(!document.hidden)cPull()},CL.tok?5000:90000)/* sem token a API tem limite de 60/h: 1 consulta a cada 90 s + ao voltar ao app */;addEventListener('focus',()=>cPull())}
 addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveT);persist()}});addEventListener('pagehide',()=>{clearTimeout(saveT);persist()});
 async function restoreMenu(){const ks=(await kkeys('snap:')).reverse();dlg('<h3>Restaurar versão anterior</h3><p style="margin:0 0 10px;font-size:12px;opacity:.8">Cópias automáticas do navegador (a cada 5 min de edição). A versão atual é salva antes de restaurar.</p>'+(ks.length?ks.map(k=>'<button class="rs" data-k="'+k+'" style="display:block;width:100%;margin:4px 0">'+new Date(+k.slice(5)).toLocaleString('pt-BR')+'</button>').join(''):'<p>Nenhuma cópia ainda.</p>'),()=>{$('#dlgBody').querySelectorAll('.rs').forEach(b=>b.onclick=async()=>{await kput('snap:'+Date.now(),JSON.stringify(S));loadState(await kget(b.dataset.k));$('#dlg').close();dirty();toast('Versão restaurada')})})}
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}

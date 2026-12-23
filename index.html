@@ -1135,6 +1135,12 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
+const BUILD='20261223163405';
+async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
+ try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
+async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+ if(j.b&&j.b!==BUILD&&sessionStorage.getItem('revbt')!==j.b){sessionStorage.setItem('revbt',j.b);toast('Atualizando o app…');await hardReload(j.b)}}catch(e){}}
+setInterval(chkBuild,45000);addEventListener('focus',chkBuild);setTimeout(chkBuild,4000);
 const GH={repo:'britogabriel92/revista',br:'dados'},API='https://api.github.com/repos/'+GH.repo,RAW='https://raw.githubusercontent.com/'+GH.repo+'/'+GH.br+'/';
 const CL={on:true,tok:localStorage.rev_gh||'',base:+localStorage.rev_base||0,rev:0,t:0,files:null,busy:false,err:'',at:0,dev:(localStorage.rev_dev||(localStorage.rev_dev=Math.random().toString(36).slice(2,8)))};
 const setBase=v=>{CL.base=v;localStorage.rev_base=v};
@@ -1188,21 +1194,22 @@ async function cEditions(){const fs=await dFiles(true),rem=[...fs.keys()].filter
 function cSoon(){clearTimeout(CL.t);if(CL.tok)CL.t=setTimeout(cPush,2000)}
 function cStat(){const el=$('#clChip');if(!el)return;const t=CL.at?new Date(CL.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
  if(CL.err){el.className='er';el.textContent='GitHub: erro — toque'}else if(!CL.tok){el.className='wa';el.textContent='Somente leitura — ativar edição'}else{el.className='ok';el.textContent='GitHub '+(CL.busy?'salvando…':'sincronizado '+t)}}
-async function cDiag(){const o=['Aparelho: '+CL.dev,'Empresas aqui: '+cnt(S),'Token: '+(CL.tok?'salvo neste aparelho':'não (somente leitura)'),'Último erro: '+(CL.err||'nenhum')];
+async function cDiag(){const o=['Aparelho: '+CL.dev,'Empresas aqui: '+cnt(S),'Versão do app: '+BUILD,'Token: '+(CL.tok?'salvo neste aparelho':'não (somente leitura)'),'Último erro: '+(CL.err||'nenhum')];
  try{const m=await dMeta();if(m){const p=m.appProperties;o.push('GitHub: '+new Date(+p.rev).toLocaleString('pt-BR')+' (aparelho '+p.dev+')')}else o.push('GitHub: sem projeto')}catch(e){o.push('GitHub: erro '+(e.message||e))}return o.join('\n')}
 async function cForce(){CL.busy=true;try{const m=await dMeta();if(!m){toast('Nada no GitHub ainda');return}const t=await dGet('proj.json');await kput('snap:'+Date.now(),JSON.stringify(S));loadState(await unpack(t));const rv=+m.appProperties.rev||Date.now();S.savedAt=rv;BK.prev=JSON.stringify(S);setBase(rv);await kput('proj',BK.prev);CL.err='';CL.at=Date.now();dirty();toast('Baixado do GitHub: '+cnt(S)+' empresas')}catch(e){CL.err=String(e.message||e);toast('Erro: '+CL.err)}finally{CL.busy=false;cStat()}}
 function cDialog(){dlg('<h3>Projeto no GitHub</h3><p style="font-size:13px;margin:0 0 10px">Todos os aparelhos abrem o mesmo projeto, sem login. Para <b>salvar</b> daqui, cole um token do GitHub (uma vez por aparelho).</p>'+
  (CL.tok?'<button id="clNow">Sincronizar agora</button> <button id="clForce">Baixar do GitHub (substitui o daqui)</button> <button id="clOut">Remover token deste aparelho</button>'
  :'<div class="f t"><label>Token do GitHub</label><input type="password" id="clTok" autocomplete="off" placeholder="github_pat_…"></div><button class="p" id="clSet">Ativar salvamento</button> <button id="clForce">Baixar do GitHub (substitui o daqui)</button><p style="font-size:11.5px;opacity:.8">Criar em github.com/settings/personal-access-tokens: repositório <b>revista</b>, permissão <b>Contents: Read and write</b>.</p>')+
- '<pre id="clDbg" style="font-size:11px;white-space:pre-wrap;margin-top:10px">verificando…</pre>',()=>{
+ '<div style="margin-top:8px"><button id="clReload">Atualizar app agora</button></div><pre id="clDbg" style="font-size:11px;white-space:pre-wrap;margin-top:10px">verificando…</pre>',()=>{
  const g=i=>document.getElementById(i);
  if(g('clNow'))g('clNow').onclick=async()=>{$('#dlg').close();await cPush();await cPull()};
  if(g('clForce'))g('clForce').onclick=()=>{$('#dlg').close();cForce()};
+ if(g('clReload'))g('clReload').onclick=()=>hardReload();
  if(g('clOut'))g('clOut').onclick=()=>{CL.tok='';localStorage.removeItem('rev_gh');$('#dlg').close();cStat()};
  if(g('clSet'))g('clSet').onclick=async()=>{const v=g('clTok').value.trim();if(!v)return;try{const r=await fetch(API,{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+v}});const j=await r.json();if(!r.ok)throw new Error('token recusado');if(!(j.permissions&&j.permissions.push))throw new Error('esse token não tem permissão de escrita');CL.tok=v;localStorage.rev_gh=v;CL.err='';$('#dlg').close();cStat();toast('Salvamento ativado');S.savedAt=S.savedAt||Date.now();await cPull(true);await cPush()}catch(e){toast('Erro: '+e.message)}};
  cDiag().then(t=>{const e=g('clDbg');if(e)e.textContent=t})})}
 function cInit(){const el=document.createElement('button');el.id='clChip';el.onclick=()=>cDialog();$('#sbar').append(el);cStat();
- cPull(true).then(()=>{if(CL.tok&&S.layout&&cnt(S)>20){if(!S.vouchOn)S.vouchOn=true;const has=S.pages.miolo.some(p=>p.fixed==='info');if((!S.infoDone&&!has)||(has&&S.infoV!==4)){if(has)removeInfoPages();S.infoDone=true;S.infoV=4;addInfoPages()}}});setInterval(()=>{if(!document.hidden)cPull()},CL.tok?6000:15000);addEventListener('focus',()=>cPull())}
+ cPull(true).then(()=>{if(CL.tok&&S.layout&&cnt(S)>20){if(!S.vouchOn)S.vouchOn=true;dirty();const has=S.pages.miolo.some(p=>p.fixed==='info');if((!S.infoDone&&!has)||(has&&S.infoV!==4)){if(has)removeInfoPages();S.infoDone=true;S.infoV=4;addInfoPages()}}});setInterval(()=>{if(!document.hidden)cPull()},CL.tok?6000:15000);addEventListener('focus',()=>cPull())}
 addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveT);persist()}});addEventListener('pagehide',()=>{clearTimeout(saveT);persist()});
 async function restoreMenu(){const ks=(await kkeys('snap:')).reverse();dlg('<h3>Restaurar versão anterior</h3><p style="margin:0 0 10px;font-size:12px;opacity:.8">Cópias automáticas do navegador (a cada 5 min de edição). A versão atual é salva antes de restaurar.</p>'+(ks.length?ks.map(k=>'<button class="rs" data-k="'+k+'" style="display:block;width:100%;margin:4px 0">'+new Date(+k.slice(5)).toLocaleString('pt-BR')+'</button>').join(''):'<p>Nenhuma cópia ainda.</p>'),()=>{$('#dlgBody').querySelectorAll('.rs').forEach(b=>b.onclick=async()=>{await kput('snap:'+Date.now(),JSON.stringify(S));loadState(await kget(b.dataset.k));$('#dlg').close();dirty();toast('Versão restaurada')})})}
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}

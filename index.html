@@ -1157,7 +1157,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261223172505';
+const BUILD='20261223172820';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();

@@ -8,7 +8,7 @@
   "fb": "https://web.facebook.com/liveacademiamanaus/",
   "site": "https://www.liveacademia.com.br/unidades/djalma-batista/",
   "maps": "https://www.google.com/maps/place/Live+Academia+Djalma+Batista/@-3.1001722,-60.0238652,17z/data=!3m1!4b1!4m6!3m5!1s0x926c1b5a38f2cb83:0x65b562b2b20cd032!8m2!3d-3.1001722!4d-60.0238652!16s%2Fg%2F11h2k2yr19?entry=ttu",
-  "obs": "O WhatsApp antigo (92 99450-6144) não existe no WhatsApp; precisa de um número válido."
+  "obs": "Sem WhatsApp válido: 92 99450-6144, 92 98844-7073 e 92 8844-7073 não existem no WhatsApp."
  },
  "002": {
   "name": "Academia Spazio",
@@ -1443,14 +1443,13 @@
   "pbg": "#e3001b",
   "wa": "https://api.whatsapp.com/send?phone=559284522400",
   "ig": "https://www.instagram.com/picanhamania/",
-  "fb": "",
-  "site": "",
+  "fb": "https://www.facebook.com/PicanhaMania/",
+  "site": "https://pedido.anota.ai/loja/picanha-mania-2",
   "maps": "https://www.google.com/maps/search/?api=1&query=Avenida+Paris,+4+-+Planalto,+Manaus+-+AM+Picanha+Mania",
   "addr": "Avenida Paris, 4 - Planalto, Manaus - AM",
   "email": "",
   "cat": "Churrascaria",
-  "v": 2,
-  "obs": "WhatsApp e endereço são da unidade Planalto (Av. Paris, 4). Confirmar se é a unidade que anuncia."
+  "v": 2
  },
  "157": {
   "name": "Peixaria do Leite - B. Suframa",
@@ -1458,25 +1457,25 @@
   "pbg": "#000000",
   "wa": "https://api.whatsapp.com/send?phone=5592991369418",
   "ig": "https://www.instagram.com/peixariadoleite_/",
-  "fb": "",
+  "fb": "https://www.facebook.com/Peixaria-do-Leite-Unidade-Distrito-107468144441078/",
   "site": "",
-  "maps": "https://www.google.com/maps/search/?api=1&query=Centro+Cultural+Povos+da+Amazônia,+Manaus+-+AM+Peixaria+do+Leite+-+B.+Suframa",
-  "addr": "Centro Cultural Povos da Amazônia, Manaus - AM",
+  "maps": "https://www.google.com/maps/search/?api=1&query=Av.+Silves,+2222,+Distrito+Industrial+I,+Manaus",
+  "addr": "Av. Silves, 2.222 - Distrito Industrial I (Bola da Suframa), Manaus - AM",
   "email": "",
-  "cat": "Peixaria",
-  "obs": "Endereço só tem o nome do local (Centro Cultural Povos da Amazônia): falta rua e número."
+  "cat": "Peixaria"
  },
  "158": {
   "name": "Casa Ração PQ 10",
   "logo": "logos/casa-da-racao-parque-10.jpg",
   "pbg": "#ffffff",
   "wa": "https://api.whatsapp.com/send?phone=5592992196917",
-  "ig": "",
-  "fb": "",
+  "ig": "https://www.instagram.com/casadaracaoparque10/",
+  "fb": "https://www.facebook.com/Casa-da-Ra%C3%A7%C3%A3o-Parque-10-106915645343537/",
   "site": "",
   "maps": "https://www.google.com/maps/search/?api=1&query=Av.+Ivanete+Machado,+539+-+Parque+10+de+Novembro,+Manaus+-+AM",
   "addr": "Av. Ivanete Machado, 539 - Parque 10 de Novembro, Manaus - AM",
   "email": "",
-  "cat": "Pet Shop"
+  "cat": "Pet Shop",
+  "obs": "Instagram e Facebook vieram de resultados de busca; os perfis não abriram para conferência — confirmar."
  }
 }

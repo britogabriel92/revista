@@ -1463,7 +1463,7 @@
  "158": {
   "name": "Casa Ração PQ 10",
   "logo": "logos/casa-da-racao-parque-10.jpg",
-  "pbg": "#13210a",
+  "pbg": "#ffffff",
   "wa": "https://api.whatsapp.com/send?phone=5592992196917",
   "ig": "",
   "fb": "",
@@ -1471,7 +1471,6 @@
   "maps": "https://www.google.com/maps/search/?api=1&query=Av.+Ivanete+Machado,+539+-+Parque+10+de+Novembro,+Manaus+-+AM",
   "addr": "Av. Ivanete Machado, 539 - Parque 10 de Novembro, Manaus - AM",
   "email": "",
-  "cat": "Pet Shop",
-  "foto": "fachada"
+  "cat": "Pet Shop"
  }
 }

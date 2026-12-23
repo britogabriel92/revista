@@ -166,7 +166,7 @@ dialog{box-shadow:0 40px 100px rgba(30,40,160,.55),0 0 60px rgba(138,92,255,.4),
 header{animation:rise .7s cubic-bezier(.2,.9,.3,1) both}
 main>aside:first-child{animation:rise .7s .08s cubic-bezier(.2,.9,.3,1) both}
 main>section{animation:rise .7s .16s cubic-bezier(.2,.9,.3,1) both}
-main>aside:last-child{animation:rise .7s .24s cubic-bezier(.2,.9,.3,1) both}
+main>aside:last-of-type{animation:rise .7s .24s cubic-bezier(.2,.9,.3,1) both}
 /* holofote que segue o mouse */
 .glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;opacity:0;transition:opacity .35s;
  background:radial-gradient(420px circle at var(--px,50%) var(--py,0%),rgba(255,255,255,.7),rgba(160,215,255,.18) 40%,transparent 65%)}
@@ -276,7 +276,7 @@ input[type=checkbox]:checked{box-shadow:inset 0 2px 4px rgba(0,20,80,.5),0 0 12p
  .bgp{flex:none;padding:7px 9px;gap:8px;border-radius:20px}header .bgp button{padding:9px 14px;min-height:40px;font-size:13px;border-radius:13px}header::after{content:'';flex:0 0 8px}
  main{display:block;position:relative;min-height:0;overflow:hidden}
  main>aside,main>section.c{position:absolute!important;inset:0!important;height:100%!important;overflow:hidden;display:none!important;animation:none!important;opacity:1!important}
- main[data-v=seq]>aside:first-child,main[data-v=stage]>section.c,main[data-v=panel]>aside:last-child{display:flex!important}
+ main[data-v=seq]>aside:first-child,main[data-v=stage]>section.c,main[data-v=panel]>aside:last-of-type{display:flex!important}
  aside .pad{overflow:auto;-webkit-overflow-scrolling:touch;padding:12px}
  #seq{display:grid;grid-template-columns:1fr 1fr;gap:10px}
  #tb{flex-wrap:wrap;gap:6px;padding:6px 8px}#tb label{font-size:12px}#tb #pgName{display:none}
@@ -425,6 +425,7 @@ section.c>#tb{order:0}section.c>#warn{order:1}section.c>#stage{order:2}section.c
  main>aside,main>section.c{position:relative!important;inset:auto!important;grid-row:1;height:auto!important;min-height:0}
  #mfab{position:static!important;grid-row:2;grid-column:1;margin:8px 0 0!important;width:100%;height:46px;border-radius:12px!important;justify-content:center;transform:none!important;right:auto!important;bottom:auto!important;box-shadow:none!important}
  #mfab:not(.on){display:none!important}
+ main[data-v=panel]>#mfab{display:none!important}
  #seq .pg{background:#fff!important;border:1px solid var(--bd)!important}#seq .pg.on{background:var(--soft)!important;border-color:var(--ac)!important}
  #stage{background:#dde8f4!important}
 }
@@ -1303,7 +1304,7 @@ function updRing(){const L=S.layout;let tot=0,ok=0;if(L){const per=L.cols*L.rows
  vit.onclick=()=>{const on=$('#stage').classList.toggle('vit');vit.classList.toggle('on',on);toast(on?'Vitrine 3D ligada — mova o mouse; clique de novo para editar':'Edição liberada')};
  pal.onclick=()=>openCmd()})();
 // abas do painel direito
-(()=>{const pad=document.querySelector('aside:last-child .pad'),lay=document.createElement('div'),itm=document.createElement('div');lay.id='tabLayout';itm.id='tabItem';lay.className='tabp';itm.className='tabp hide';
+(()=>{const pad=document.querySelector('aside:last-of-type .pad'),lay=document.createElement('div'),itm=document.createElement('div');lay.id='tabLayout';itm.id='tabItem';lay.className='tabp';itm.className='tabp hide';
  const kids=['#presets','#saveBox','#ctrls'].map(s=>$(s));pad.querySelector('h3').remove();kids.forEach(k=>lay.appendChild(k));itm.appendChild($('#insp'));
  const tabs=document.createElement('div');tabs.id='tabs';tabs.dataset.t='layout';tabs.innerHTML='<i id="tabInd"></i><button data-t="layout" class="on">Layout & Presets</button><button data-t="item">Página & Seleção</button>';
  pad.append(tabs,lay,itm);

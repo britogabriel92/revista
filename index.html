@@ -371,7 +371,6 @@ input[type=checkbox]:checked{box-shadow:inset 0 2px 4px rgba(0,20,80,.5),0 0 12p
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="vendor/flip-src.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="cloud-config.js" onerror="void 0"></script>
 <script>
 "use strict";
 /* ============ utilidades ============ */
@@ -836,75 +835,72 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    // permissão só se concede com um gesto do usuário: o primeiro clique em qualquer lugar reconecta sozinho
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
-/* ===== nuvem: Google Drive (pasta "Revista Petrolino"), login Google, projeto + imagens separadas ===== */
-const CL={cid:(window.CLOUD_CFG&&window.CLOUD_CFG.clientId)||localStorage.rev_gcid||'',tok:null,exp:0,fid:localStorage.rev_fid||'',on:localStorage.rev_gon==='1',rev:0,t:0,files:null,busy:false,err:'',need:false,at:0,dev:(localStorage.rev_dev||(localStorage.rev_dev=Math.random().toString(36).slice(2,8)))};
-const DV='https://www.googleapis.com/drive/v3/files',UP='https://www.googleapis.com/upload/drive/v3/files',qq=encodeURIComponent;
-function gLoad(){return new Promise((res,rej)=>{if(window.google&&google.accounts)return res();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>rej(new Error('sem internet'));document.head.appendChild(s)})}
-// interactive=true só dentro de um toque/clique do usuário (senão o navegador bloqueia a janela)
-function gAuth(interactive){return new Promise(async(res,rej)=>{try{await gLoad();const c=google.accounts.oauth2.initTokenClient({client_id:CL.cid,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>{if(r.error||!r.access_token)return rej(new Error(r.error||'sem token'));CL.tok=r.access_token;CL.exp=Date.now()/1e3+(+r.expires_in||3600);CL.need=false;CL.on=true;localStorage.rev_gon='1';res()},error_callback:e=>rej(new Error(e.type||'cancelado'))});c.requestAccessToken({prompt:interactive?'':'none'})}catch(e){rej(e)}})}
-async function cTok(){if(CL.tok&&CL.exp>Date.now()/1e3+90)return CL.tok;try{await gAuth(false)}catch(e){CL.need=true;cStat();throw new Error('reconectar')}return CL.tok}
-async function cReq(url,o={}){const t=await cTok();const r=await fetch(url,{...o,headers:{Authorization:'Bearer '+t,...o.headers}});if(r.status===401){CL.tok=null}if(!r.ok&&r.status!==404)throw new Error('Drive '+r.status);return r}
+/* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
+const GH={repo:'britogabriel92/revista',br:'dados'},API='https://api.github.com/repos/'+GH.repo,RAW='https://raw.githubusercontent.com/'+GH.repo+'/'+GH.br+'/';
+const CL={on:true,tok:localStorage.rev_gh||'',base:+localStorage.rev_base||0,rev:0,t:0,files:null,busy:false,err:'',at:0,dev:(localStorage.rev_dev||(localStorage.rev_dev=Math.random().toString(36).slice(2,8)))};
+const setBase=v=>{CL.base=v;localStorage.rev_base=v};
+const cnt=o=>Object.values((o&&o.cards)||{}).filter(c=>c&&c.name).length;
 const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-1',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-async function dFolder(){if(CL.fid)return CL.fid;const r=await(await cReq(DV+'?q='+qq("mimeType='application/vnd.google-apps.folder' and name='Revista Petrolino' and trashed=false")+'&orderBy=createdTime&fields=files(id)')).json();let id=r.files&&r.files[0]&&r.files[0].id;
- if(!id)id=(await(await cReq(DV,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Revista Petrolino',mimeType:'application/vnd.google-apps.folder'})})).json()).id;CL.fid=id;localStorage.rev_fid=id;return id}
-async function dFiles(force){if(CL.files&&!force)return CL.files;const f=await dFolder(),m=new Map();let pt='';
- do{const j=await(await cReq(DV+'?q='+qq("'"+f+"' in parents and trashed=false")+'&pageSize=1000&fields=nextPageToken,files(id,name,appProperties)'+(pt?'&pageToken='+pt:''))).json();(j.files||[]).forEach(x=>m.set(x.name,x));pt=j.nextPageToken||''}while(pt);return CL.files=m}
-async function dPut(name,body,type,props){const fs=await dFiles(),ex=fs.get(name),meta={name,appProperties:props||{}};if(!ex)meta.parents=[await dFolder()];
- const bd='b'+Math.random().toString(36).slice(2),mp='--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+bd+'\r\nContent-Type: '+(type||'application/json')+'\r\n\r\n'+body+'\r\n--'+bd+'--';
- const r=await cReq((ex?UP+'/'+ex.id:UP)+'?uploadType=multipart&fields=id,name,appProperties',{method:ex?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:mp});const j=await r.json();fs.set(name,j);return j}
-async function dGet(name,fresh){const fs=await dFiles(fresh),f=fs.get(name);if(!f)return null;const r=await cReq(DV+'/'+f.id+'?alt=media');return r.status===404?null:r.text()}
-async function dDel(name){const f=(await dFiles()).get(name);if(f){await cReq(DV+'/'+f.id,{method:'DELETE'});CL.files.delete(name)}}
-async function dMeta(){const f=await dFolder(),j=await(await cReq(DV+'?q='+qq("'"+f+"' in parents and name='proj.json' and trashed=false")+'&fields=files(id,appProperties)')).json();return j.files&&j.files[0]}
-// imagens (data:) viram referências por hash; sobem uma vez só
+const b64=s=>{const u=new TextEncoder().encode(s);let b='';for(let i=0;i<u.length;i+=32768)b+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(b)};
+const gpath=n=>n==='proj.json'||n==='meta.json'?'data/'+n:n.startsWith('img-')?'data/img/'+n.slice(4)+'.txt':'data/ed/'+n.slice(3);
+const ghH=()=>({Accept:'application/vnd.github+json',...(CL.tok?{Authorization:'Bearer '+CL.tok}:{})});
+async function gh(url,o={}){const r=await fetch(url,{...o,headers:{...ghH(),...o.headers}});if(r.status===403||r.status===429)throw new Error('limite do GitHub — tente de novo em alguns minutos');if(r.status===401)throw new Error('token inválido ou expirado');if(!r.ok&&r.status!==404&&r.status!==409&&r.status!==422)throw new Error('GitHub '+r.status);return r}
+async function dFiles(force){if(CL.files&&!force)return CL.files;const j=await(await gh(API+'/git/trees/'+GH.br+'?recursive=1&t='+Date.now())).json(),m=new Map();
+ for(const x of j.tree||[]){if(x.type!=='blob')continue;const p=x.path;let n=null;if(p==='data/proj.json')n='proj.json';else if(p==='data/meta.json')n='meta.json';else if(/^data\/img\/[0-9a-f]{40}\.txt$/.test(p))n='img-'+p.slice(9,49);else if(/^data\/ed\/.+\.json$/.test(p))n='ed-'+p.slice(8);if(n)m.set(n,{sha:x.sha,path:p})}return CL.files=m}
+// leitura: raw.githubusercontent (sem limite de API); o parâmetro ?t= evita cópia velha em cache
+async function dGet(name){const r=await fetch(RAW+gpath(name)+(/^img-/.test(name)?'':'?t='+Date.now()));if(r.status===404)return null;if(!r.ok)throw new Error('GitHub '+r.status);return r.text()}
+async function dMeta(){const t=await dGet('meta.json');if(!t)return null;const j=JSON.parse(t);return{appProperties:{rev:String(j.rev),dev:j.dev}}}
+async function dPut(name,body){if(!CL.tok)throw new Error('sem token');const p=gpath(name);
+ for(let k=0;k<3;k++){const fs=await dFiles(k>0),ex=fs.get(name);const r=await gh(API+'/contents/'+p,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:'dados: '+name,content:b64(body),branch:GH.br,...(ex?{sha:ex.sha}:{})})});
+  if(r.ok){const j=await r.json();fs.set(name,{sha:j.content.sha,path:p});return}}
+ throw new Error('conflito ao gravar '+name)}
+async function dDel(name){if(!CL.tok)return;const fs=await dFiles(true),ex=fs.get(name);if(!ex)return;await gh(API+'/contents/'+ex.path,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:'dados: remove '+name,sha:ex.sha,branch:GH.br})});fs.delete(name)}
+// imagens (data:) viram referências por hash; cada imagem sobe uma vez só
 async function pack(obj){const imgs=new Map(),j=JSON.stringify(obj,(k,v)=>typeof v==='string'&&v.startsWith('data:image')?(imgs.has(v)?imgs.get(v):(imgs.set(v,'@img:'+imgs.size),imgs.get(v))):v);
  const hs={},map={};for(const[v,t]of imgs){const hh=await sha(v);hs[t]=hh;map[hh]=v}
  return{json:j.replace(/"@img:(\d+)"/g,(m,i)=>'"@h:'+hs['@img:'+i]+'"'),imgs:map}}
-async function unpack(json){const ids=[...new Set([...json.matchAll(/"@h:([0-9a-f]{40})"/g)].map(m=>m[1]))],m={};
- for(const id of ids){let v=await kget('img:'+id);if(!v){v=await dGet('img-'+id);if(!v)throw new Error('imagem faltando');await kput('img:'+id,v)}m[id]=v}
+async function unpack(json){const ids=[...new Set([...json.matchAll(/"@h:([0-9a-f]{40})"/g)].map(m=>m[1]))],m={};let i=0;
+ await Promise.all(Array.from({length:8},async()=>{while(i<ids.length){const id=ids[i++];let v=await kget('img:'+id);if(!v){v=await dGet('img-'+id);if(!v)throw new Error('imagem faltando');await kput('img:'+id,v)}m[id]=v}}));
  return json.replace(/"@h:([0-9a-f]{40})"/g,(x,id)=>JSON.stringify(m[id]))}
-async function cPushObj(name,obj,props){const{json,imgs}=await pack(obj),fs=await dFiles();
- for(const[id,v]of Object.entries(imgs))if(!fs.has('img-'+id)){await dPut('img-'+id,v,'text/plain');await kput('img:'+id,v)}
- await dPut(name,json,'application/json',props)}
-CL.base=+localStorage.rev_base||0;const setBase=v=>{CL.base=v;localStorage.rev_base=v};
-const cnt=o=>Object.values((o&&o.cards)||{}).filter(c=>c&&c.name).length;
-async function cPush(){if(!CL.on||CL.busy||CL.need)return;CL.busy=true;try{
+async function cPushObj(name,obj){const{json,imgs}=await pack(obj),fs=await dFiles(true);
+ for(const[id,v]of Object.entries(imgs))if(!fs.has('img-'+id)){await dPut('img-'+id,v);await kput('img:'+id,v)}
+ await dPut(name,json)}
+async function cPush(){if(!CL.tok||CL.busy)return;CL.busy=true;try{
   if(!CL.base){const m=await dMeta();if(m){CL.busy=false;return cPull(true)}}
-  const rev=S.savedAt||Date.now();await cPushObj('proj.json',S,{rev:String(rev),dev:CL.dev});CL.rev=rev;setBase(rev);CL.err='';CL.at=Date.now()}catch(e){CL.err=String(e.message||e)}CL.busy=false;cStat()}
+  const rev=S.savedAt||Date.now();await cPushObj('proj.json',S);await dPut('meta.json',JSON.stringify({rev,dev:CL.dev}));CL.rev=rev;setBase(rev);CL.err='';CL.at=Date.now()}catch(e){CL.err=String(e.message||e)}CL.busy=false;cStat()}
 const cur0=v=>v===undefined?{cur,selCard}:(cur=v.cur,selCard=v.selCard);
-// regra: o remoto vence se mudou e este aparelho não tem edição mais nova; na 1ª sincronização vence o projeto mais cheio; nunca troca por um bem menor
-async function cPull(first){if(!CL.on||CL.busy||CL.need)return;try{const m=await dMeta();
-  if(!m){if(S.savedAt&&cnt(S)>1)await cPush()}
-  else{const p=m.appProperties||{},rv=+p.rev||0;
+// o projeto do GitHub vence se mudou e este aparelho não tem edição mais nova; na 1ª vez vence o mais cheio; nunca troca por um bem menor
+async function cPull(first){if(CL.busy)return;try{const m=await dMeta();
+  if(!m){if(CL.tok&&S.savedAt&&cnt(S)>1)await cPush()}
+  else{const p=m.appProperties,rv=+p.rev||0;
    if(p.dev===CL.dev){if(rv!==CL.base)setBase(rv)}
-   else if(rv!==CL.base){CL.busy=true;try{await dFiles(true);const t=await dGet('proj.json');const rem=JSON.parse(t),rc=cnt(rem),lc=cnt(S);
+   else if(rv!==CL.base){CL.busy=true;try{const t=await dGet('proj.json');const rem=JSON.parse(t),rc=cnt(rem),lc=cnt(S);
     const localNewer=CL.base&&S.savedAt>CL.base+500&&S.savedAt>rv;
     let win=CL.base?!localNewer:rc>=lc;if(rc*2<lc)win=false;
-    if(win){await kput('snap:'+Date.now(),JSON.stringify(S));const c=cur0();loadState(await unpack(t));S.savedAt=rv;BK.prev=JSON.stringify(S);CL.rev=rv;setBase(rv);await kput('proj',BK.prev);cur0(c);dirty();toast('Atualizado de outro aparelho')}
-    else{setBase(rv);CL.busy=false;S.savedAt=Date.now();await cPush()}}finally{CL.busy=false}}}
-  await cEditions();CL.err='';CL.at=Date.now()}catch(e){if(String(e.message)!=='reconectar')CL.err=String(e.message||e);CL.busy=false}cStat()}
+    if(win){if(first)toast('Carregando projeto…');await kput('snap:'+Date.now(),JSON.stringify(S));const c=cur0();loadState(await unpack(t));S.savedAt=rv;BK.prev=JSON.stringify(S);CL.rev=rv;setBase(rv);await kput('proj',BK.prev);cur0(c);dirty();toast('Projeto atualizado ('+rc+' empresas)')}
+    else if(CL.tok){setBase(rv);CL.busy=false;S.savedAt=Date.now();await cPush()}}finally{CL.busy=false}}}
+  await cEditions();CL.err='';CL.at=Date.now()}catch(e){CL.err=String(e.message||e);CL.busy=false}cStat()}
 async function cEditions(){const fs=await dFiles(true),rem=[...fs.keys()].filter(n=>/^ed-.*\.json$/.test(n)).map(n=>n.slice(3,-5)),loc=await dbAll();
  for(const id of rem.filter(x=>!loc.some(e=>e.id===x))){const t=await dGet('ed-'+id+'.json');if(t)await dbPut('ed:'+id,JSON.parse(await unpack(t)))}
- for(const e of loc.filter(e=>!rem.includes(e.id)))await cPushObj('ed-'+e.id+'.json',e)}
-function cSoon(){clearTimeout(CL.t);if(CL.on)CL.t=setTimeout(cPush,1500)}
+ if(CL.tok)for(const e of loc.filter(e=>!rem.includes(e.id)))await cPushObj('ed-'+e.id+'.json',e)}
+function cSoon(){clearTimeout(CL.t);if(CL.tok)CL.t=setTimeout(cPush,4000)}
 function cStat(){const el=$('#clChip');if(!el)return;const t=CL.at?new Date(CL.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
- if(!CL.cid){el.className='wa';el.textContent='☁ Sincronizar com Google Drive'}else if(!CL.on){el.className='wa';el.textContent='☁ Entrar com Google'}else if(CL.need){el.className='wa';el.textContent='☁ Reconectar Google — toque'}else if(CL.err){el.className='er';el.textContent='☁ Erro no Drive — toque'}else{el.className='ok';el.textContent='☁ Drive '+(CL.busy?'sincronizando…':'sincronizado '+t)}}
-async function cConnect(){try{await gAuth(true);cStat();toast('Conectado ao Google Drive');await cPull(true)}catch(e){toast('Não conectou: '+(e.message||e))}}
-async function cDiag(){const o=['Aparelho: '+CL.dev,'Empresas aqui: '+cnt(S),'Acesso Google: '+(CL.tok?'ok':'não')+(CL.need?' (precisa reconectar)':''),'Último erro: '+(CL.err||'nenhum')];
- try{const m=await dMeta();if(m){const p=m.appProperties||{};o.push('Drive: '+new Date(+p.rev).toLocaleString('pt-BR')+' (aparelho '+p.dev+')')}else o.push('Drive: sem projeto')}catch(e){o.push('Drive: erro '+(e.message||e))}return o.join('\n')}
-async function cForce(){CL.busy=true;try{await dFiles(true);const m=await dMeta();if(!m){toast('Nada no Drive ainda');return}const t=await dGet('proj.json');await kput('snap:'+Date.now(),JSON.stringify(S));loadState(await unpack(t));const rv=+(m.appProperties||{}).rev||Date.now();S.savedAt=rv;BK.prev=JSON.stringify(S);setBase(rv);await kput('proj',BK.prev);CL.err='';CL.at=Date.now();dirty();toast('Baixado do Drive: '+cnt(S)+' empresas')}catch(e){CL.err=String(e.message||e);toast('Erro: '+CL.err)}finally{CL.busy=false;cStat()}}
-function cDialog(){dlg('<h3>Sincronizar com o Google Drive</h3>'+(CL.cid?(CL.on?'<p style="font-size:13px">Conectado. Os dados ficam na pasta <b>Revista Petrolino</b> do seu Drive. Cada alteração é enviada sozinha e os outros aparelhos recebem em até 15 s.</p><button id="clNow">Sincronizar agora</button> <button id="clForce">Baixar do Drive (substitui o daqui)</button> <button id="clOut">Desligar neste aparelho</button><pre id="clDbg" style="font-size:11px;white-space:pre-wrap;margin-top:10px">verificando…</pre>':'<p style="font-size:13px">Entre com a conta Google em que está o seu Drive. Faça o mesmo em cada aparelho.</p><button class="p" id="clIn">Entrar com Google</button>'):'<p style="font-size:13px">Falta o <b>ID do cliente Google</b>.</p><div class="f t"><label>ID do cliente (termina em .apps.googleusercontent.com)</label><input type="text" id="clCid"></div><button class="p" id="clSet">Salvar</button>'),()=>{
+ if(CL.err){el.className='er';el.textContent='GitHub: erro — toque'}else if(!CL.tok){el.className='wa';el.textContent='Somente leitura — ativar edição'}else{el.className='ok';el.textContent='GitHub '+(CL.busy?'salvando…':'sincronizado '+t)}}
+async function cDiag(){const o=['Aparelho: '+CL.dev,'Empresas aqui: '+cnt(S),'Token: '+(CL.tok?'salvo neste aparelho':'não (somente leitura)'),'Último erro: '+(CL.err||'nenhum')];
+ try{const m=await dMeta();if(m){const p=m.appProperties;o.push('GitHub: '+new Date(+p.rev).toLocaleString('pt-BR')+' (aparelho '+p.dev+')')}else o.push('GitHub: sem projeto')}catch(e){o.push('GitHub: erro '+(e.message||e))}return o.join('\n')}
+async function cForce(){CL.busy=true;try{const m=await dMeta();if(!m){toast('Nada no GitHub ainda');return}const t=await dGet('proj.json');await kput('snap:'+Date.now(),JSON.stringify(S));loadState(await unpack(t));const rv=+m.appProperties.rev||Date.now();S.savedAt=rv;BK.prev=JSON.stringify(S);setBase(rv);await kput('proj',BK.prev);CL.err='';CL.at=Date.now();dirty();toast('Baixado do GitHub: '+cnt(S)+' empresas')}catch(e){CL.err=String(e.message||e);toast('Erro: '+CL.err)}finally{CL.busy=false;cStat()}}
+function cDialog(){dlg('<h3>Projeto no GitHub</h3><p style="font-size:13px;margin:0 0 10px">Todos os aparelhos abrem o mesmo projeto, sem login. Para <b>salvar</b> daqui, cole um token do GitHub (uma vez por aparelho).</p>'+
+ (CL.tok?'<button id="clNow">Sincronizar agora</button> <button id="clForce">Baixar do GitHub (substitui o daqui)</button> <button id="clOut">Remover token deste aparelho</button>'
+ :'<div class="f t"><label>Token do GitHub</label><input type="password" id="clTok" autocomplete="off" placeholder="github_pat_…"></div><button class="p" id="clSet">Ativar salvamento</button> <button id="clForce">Baixar do GitHub (substitui o daqui)</button><p style="font-size:11.5px;opacity:.8">Criar em github.com/settings/personal-access-tokens: repositório <b>revista</b>, permissão <b>Contents: Read and write</b>.</p>')+
+ '<pre id="clDbg" style="font-size:11px;white-space:pre-wrap;margin-top:10px">verificando…</pre>',()=>{
  const g=i=>document.getElementById(i);
  if(g('clNow'))g('clNow').onclick=async()=>{$('#dlg').close();await cPush();await cPull()};
  if(g('clForce'))g('clForce').onclick=()=>{$('#dlg').close();cForce()};
- if(g('clDbg'))cDiag().then(t=>{const e=g('clDbg');if(e)e.textContent=t});
- if(g('clOut'))g('clOut').onclick=()=>{CL.on=false;CL.tok=null;localStorage.rev_gon='0';$('#dlg').close();cStat()};
- if(g('clIn'))g('clIn').onclick=()=>{$('#dlg').close();cConnect()};
- if(g('clSet'))g('clSet').onclick=()=>{CL.cid=g('clCid').value.trim();localStorage.rev_gcid=CL.cid;$('#dlg').close();cStat();if(CL.cid)cDialog()}})}
-function cInit(){const el=document.createElement('button');el.id='clChip';el.onclick=()=>{if(CL.on&&CL.need)cConnect();else if(CL.on&&CL.err){CL.err='';cPush().then(()=>cPull())}else if(CL.on||!CL.cid)cDialog();else cConnect()};$('#sbar').append(el);cStat();
- if(CL.on&&CL.cid){// o navegador só deixa reconectar com um toque: o primeiro toque na página já faz isso
-  const once=()=>{removeEventListener('pointerdown',once,true);if(!CL.tok)gAuth(true).then(()=>cPull(true)).catch(()=>{CL.need=true;cStat()})};
-  gAuth(false).then(()=>cPull(true)).catch(()=>{CL.need=true;cStat();addEventListener('pointerdown',once,true)});
-  setInterval(()=>{if(!document.hidden)cPull()},15000);addEventListener('focus',()=>cPull())}}
+ if(g('clOut'))g('clOut').onclick=()=>{CL.tok='';localStorage.removeItem('rev_gh');$('#dlg').close();cStat()};
+ if(g('clSet'))g('clSet').onclick=async()=>{const v=g('clTok').value.trim();if(!v)return;try{const r=await fetch(API,{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+v}});const j=await r.json();if(!r.ok)throw new Error('token recusado');if(!(j.permissions&&j.permissions.push))throw new Error('esse token não tem permissão de escrita');CL.tok=v;localStorage.rev_gh=v;CL.err='';$('#dlg').close();cStat();toast('Salvamento ativado');S.savedAt=S.savedAt||Date.now();await cPull(true);await cPush()}catch(e){toast('Erro: '+e.message)}};
+ cDiag().then(t=>{const e=g('clDbg');if(e)e.textContent=t})})}
+function cInit(){const el=document.createElement('button');el.id='clChip';el.onclick=()=>cDialog();$('#sbar').append(el);cStat();
+ cPull(true);setInterval(()=>{if(!document.hidden)cPull()},CL.tok?20000:60000);addEventListener('focus',()=>cPull())}
 addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveT);persist()}});addEventListener('pagehide',()=>{clearTimeout(saveT);persist()});
 async function restoreMenu(){const ks=(await kkeys('snap:')).reverse();dlg('<h3>Restaurar versão anterior</h3><p style="margin:0 0 10px;font-size:12px;opacity:.8">Cópias automáticas do navegador (a cada 5 min de edição). A versão atual é salva antes de restaurar.</p>'+(ks.length?ks.map(k=>'<button class="rs" data-k="'+k+'" style="display:block;width:100%;margin:4px 0">'+new Date(+k.slice(5)).toLocaleString('pt-BR')+'</button>').join(''):'<p>Nenhuma cópia ainda.</p>'),()=>{$('#dlgBody').querySelectorAll('.rs').forEach(b=>b.onclick=async()=>{await kput('snap:'+Date.now(),JSON.stringify(S));loadState(await kget(b.dataset.k));$('#dlg').close();dirty();toast('Versão restaurada')})})}
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}

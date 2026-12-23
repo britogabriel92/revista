@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
+    WebView.setWebContentsDebuggingEnabled(true);
     wv = new WebView(this); setContentView(wv);
     WebSettings s = wv.getSettings();
     s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setDatabaseEnabled(true);

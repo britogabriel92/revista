@@ -506,7 +506,7 @@ const MIN_GAP=1;
 
 const perPage=()=>S.layout?S.layout.cols*S.layout.rows:0;
 function seq(){const a=[{key:'capa',name:'Capa'},{key:'versoCapa',name:'Verso da capa'}];
- S.pages.miolo.forEach((_,i)=>a.push({key:'miolo:'+i,name:'Miolo '+pad3(i+1)}));
+ {let n=0,f=0;S.pages.miolo.forEach((p,i)=>a.push({key:'miolo:'+i,name:p.fixed?'Folha de rosto '+(f++?'verso':'frente'):'Miolo '+pad3(++n)}))}
  a.push({key:'versoContra',name:'Verso da contra capa'},{key:'contra',name:'Contra-capa'});return a}
 function getPg(k){if(k.startsWith('miolo:')){const i=+k.slice(6);return S.pages.miolo[i]||(S.pages.miolo[i]={})}return S.pages[k]}
 function ensureMiolo(){while(S.pages.miolo.length<S.mioloMin)S.pages.miolo.push({});S.pages.miolo.length=Math.max(S.mioloMin,1)}

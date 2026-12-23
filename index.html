@@ -804,6 +804,7 @@ var renderPreview=function(){
 }
 $('#stage').addEventListener('pointerdown',ev=>{
  const sv=$('#pv');if(!sv)return;const t=ev.target;
+ if(t.dataset.extra&&getPg(cur).fixed)return;
  if(t.dataset.img){selImg=t.dataset.img;selCard=selExtra=null;dirty()}
  else if(t.dataset.extra){selExtra=t.dataset.extra;selCard=null;selImg=null;const pg=getPg(cur),e=pg.extras.find(x=>x.id===selExtra),ctm=sv.getScreenCTM(),sx=ev.clientX,sy=ev.clientY,ox=e.x,oy=e.y;
   const mv=m=>{e.x=r2(ox+(m.clientX-sx)/ctm.a);e.y=r2(oy+(m.clientY-sy)/ctm.d);clampExtra(e);dirty(true)};
@@ -1091,7 +1092,7 @@ function cDialog(){dlg('<h3>Projeto no GitHub</h3><p style="font-size:13px;margi
  if(g('clSet'))g('clSet').onclick=async()=>{const v=g('clTok').value.trim();if(!v)return;try{const r=await fetch(API,{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+v}});const j=await r.json();if(!r.ok)throw new Error('token recusado');if(!(j.permissions&&j.permissions.push))throw new Error('esse token não tem permissão de escrita');CL.tok=v;localStorage.rev_gh=v;CL.err='';$('#dlg').close();cStat();toast('Salvamento ativado');S.savedAt=S.savedAt||Date.now();await cPull(true);await cPush()}catch(e){toast('Erro: '+e.message)}};
  cDiag().then(t=>{const e=g('clDbg');if(e)e.textContent=t})})}
 function cInit(){const el=document.createElement('button');el.id='clChip';el.onclick=()=>cDialog();$('#sbar').append(el);cStat();
- cPull(true).then(()=>{if(CL.tok&&S.layout&&cnt(S)>20){const has=S.pages.miolo.some(p=>p.fixed);if((!S.infoDone&&!has)||(has&&S.infoV!==2)){if(has)removeInfoPages();S.infoDone=true;S.infoV=2;addInfoPages()}}});setInterval(()=>{if(!document.hidden)cPull()},CL.tok?6000:15000);addEventListener('focus',()=>cPull())}
+ cPull(true).then(()=>{if(CL.tok&&S.layout&&cnt(S)>20){const has=S.pages.miolo.some(p=>p.fixed);if((!S.infoDone&&!has)||(has&&S.infoV!==3)){if(has)removeInfoPages();S.infoDone=true;S.infoV=3;addInfoPages()}}});setInterval(()=>{if(!document.hidden)cPull()},CL.tok?6000:15000);addEventListener('focus',()=>cPull())}
 addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveT);persist()}});addEventListener('pagehide',()=>{clearTimeout(saveT);persist()});
 async function restoreMenu(){const ks=(await kkeys('snap:')).reverse();dlg('<h3>Restaurar versão anterior</h3><p style="margin:0 0 10px;font-size:12px;opacity:.8">Cópias automáticas do navegador (a cada 5 min de edição). A versão atual é salva antes de restaurar.</p>'+(ks.length?ks.map(k=>'<button class="rs" data-k="'+k+'" style="display:block;width:100%;margin:4px 0">'+new Date(+k.slice(5)).toLocaleString('pt-BR')+'</button>').join(''):'<p>Nenhuma cópia ainda.</p>'),()=>{$('#dlgBody').querySelectorAll('.rs').forEach(b=>b.onclick=async()=>{await kput('snap:'+Date.now(),JSON.stringify(S));loadState(await kget(b.dataset.k));$('#dlg').close();dirty();toast('Versão restaurada')})})}
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}

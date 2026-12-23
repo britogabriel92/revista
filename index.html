@@ -502,8 +502,8 @@ function freeRects(key){const L=S.layout,pg=getPg(key),per=L.cols*L.rows,free=pe
  return res}
 /* regra: cards em ordem alfabética (segmento, depois empresa), só nas posições visíveis das páginas */
 const naz=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-function sortCards(){const L=S.layout;if(!L||L.sortOn===false)return false;const per=L.cols*L.rows,np=S.pages.miolo.length;
- const all=[];S.pages.miolo.forEach((pg,i)=>{for(let j=0;j<per-(pg.removed||0);j++){const c=S.cards[i*per+j];if(c)all.push(c)}});
+function sortCards(){const L=S.layout;if(!L||L.sortOn===false)return false;const per=L.cols*L.rows,np=S.pages.miolo.length,free=[];S.pages.miolo.forEach((pg,i)=>{if(!pg.fixed)free.push(i)});
+ const all=[];S.pages.miolo.forEach((pg,i)=>{if(pg.fixed)return;for(let j=0;j<per-(pg.removed||0);j++){const c=S.cards[i*per+j];if(c)all.push(c)}});
  const named=all.filter(c=>c.cat||c.name),loose=all.filter(c=>!(c.cat||c.name)&&(c.logo||c.wa||c.fb||c.ig||c.addr));
  if(!named.length)return false;
  const key=c=>naz(c.cat||c.name),cmp=(a,b)=>key(a).localeCompare(key(b))||naz(a.name).localeCompare(naz(b.name));
@@ -512,9 +512,9 @@ function sortCards(){const L=S.layout;if(!L||L.sortOn===false)return false;const
  const plan=[];let last=null;for(const c of[...named,...loose]){const l=named.includes(c)?letterOf(c.cat||c.name):'';if(!plan.length||l!==last||plan[plan.length-1].length>=per){plan.push([]);last=l}plan[plan.length-1].push(c)}
  const before=JSON.stringify([Object.keys(S.cards).map(k=>[k,S.cards[k]&&S.cards[k].slug||S.cards[k].name]),S.pages.miolo.map(p=>p.removed||0)]);
  for(const k of Object.keys(S.cards))delete S.cards[k];
- plan.forEach((pc,i)=>pc.forEach((c,j)=>{S.cards[i*per+j]=c}));
- while(S.pages.miolo.length<plan.length)S.pages.miolo.push({});
- S.pages.miolo.forEach((pg,i)=>{const n=i<plan.length?plan[i].length:0;pg.removed=per-n});
+ while(free.length<plan.length){S.pages.miolo.push({});free.push(S.pages.miolo.length-1)}
+ plan.forEach((pc,i)=>pc.forEach((c,j)=>{S.cards[free[i]*per+j]=c}));
+ S.pages.miolo.forEach((pg,i)=>{if(pg.fixed)return;const k=free.indexOf(i),n=k>=0&&k<plan.length?plan[k].length:0;pg.removed=per-n});
  S.mioloMin=S.pages.miolo.length;
  if(cur0){for(const k of Object.keys(S.cards))if(S.cards[k]===cur0)selCard=+k}
  return before!==JSON.stringify([Object.keys(S.cards).map(k=>[k,S.cards[k]&&S.cards[k].slug||S.cards[k].name]),S.pages.miolo.map(p=>p.removed||0)])||np!==S.pages.miolo.length}
@@ -567,12 +567,19 @@ function layoutPage(key,o={}){
    const capBg=m.capBg||'#ffffff';
    items.push({t:'photo',id:m.id,x,y,w,h,r:cr,src:m.src,lw:m.lw,lh:m.lh,capH,capBg,fg:contrast(capBg),lines,size:sz,lhm})});
   tabItems(key,L,B,pg,items);
-  if(L.footerOn){const fbg=L.autoBar?fa:L.footerBg,ffg=L.autoBar?contrast(fa):L.footerColor;
+  if(L.footerOn&&!pg.fixed){const fbg=L.autoBar?fa:L.footerBg,ffg=L.autoBar?contrast(fa):L.footerColor;
    items.push({t:'rect',x:-b,y:H-L.footerH,w:W+2*b,h:L.footerH+b,fill:fbg});
    if(L.footerText&&!o.light)items.push({t:'text',text:L.footerText,x:W/2,y:H-L.footerH/2+.716*L.footerFont*25.4/72/2,size:L.footerFont,fill:ffg,align:'c'})}
  }
  (pg.extras||[]).forEach(e=>{
   if(e.type==='img'&&e.src&&!o.light){items.push({t:'img',src:e.src,x:e.x,y:e.y,w:e.w,h:e.h,id:e.id});}
+  else if(e.type==='box'){const t=e.lw||.5,c=e.color||'#000000',s=e.sides||'tblr';
+   if(e.fill)items.push({t:'rect',x:e.x,y:e.y,w:e.w,h:e.h,fill:e.fill});
+   if(s.includes('t'))items.push({t:'rect',x:e.x,y:e.y,w:e.w,h:t,fill:c});
+   if(s.includes('b'))items.push({t:'rect',x:e.x,y:e.y+e.h-t,w:e.w,h:t,fill:c});
+   if(s.includes('l'))items.push({t:'rect',x:e.x,y:e.y,w:t,h:e.h,fill:c});
+   if(s.includes('r'))items.push({t:'rect',x:e.x+e.w-t,y:e.y,w:t,h:e.h,fill:c})}
+  else if(e.type==='rtxt'&&!o.light)rtxtLayout(e).items.forEach(t=>items.push(t));
   else if(e.type==='text'&&!o.light){const ls=String(e.text).split('\n'),sz=e.size,lh=sz*25.4/72*1.2;
    ls.forEach((l,i)=>items.push({t:'text',text:l,x:e.align==='l'?e.x:e.align==='r'?e.x+e.w:e.x+e.w/2,y:e.y+.8*sz*25.4/72+i*lh,size:sz,fill:e.color,align:e.align,id:e.id}))}
  });
@@ -590,10 +597,87 @@ function itemsSvg(items,asData){let s='';const f=n=>+n.toFixed(3);
   else if(it.t==='photo'){const id='cp'+(++cpn),ah=it.h-it.capH,sc=Math.max(it.w/it.lw,ah/it.lh);
    s+=`<clipPath id="${id}"><path d="${rrPath(it.x,it.y,it.w,it.h,[it.r,it.r,it.r,it.r])}"/></clipPath><g clip-path="url(#${id})"><svg x="${f(it.x)}" y="${f(it.y)}" width="${f(it.w)}" height="${f(ah)}" viewBox="0 0 ${f(it.w)} ${f(ah)}" overflow="hidden"><image href="${asData?it.src:blobUrl(it.src)}" x="${f((it.w-it.lw*sc)/2)}" y="${f((ah-it.lh*sc)/2)}" width="${f(it.lw*sc)}" height="${f(it.lh*sc)}" preserveAspectRatio="none"/></svg><rect x="${f(it.x)}" y="${f(it.y+ah)}" width="${f(it.w)}" height="${f(it.capH)}" fill="${it.capBg}"/>`;
    const t0=it.y+ah+(it.capH-it.lines.length*it.lhm)/2;it.lines.forEach((l,i)=>{s+=`<text x="${f(it.x+it.w/2)}" y="${f(t0+i*it.lhm+it.lhm/2+.716*it.size*25.4/72/2)}" font-size="${f(it.size*25.4/72)}" font-family="Arial,Helvetica,sans-serif" font-weight="bold" fill="${it.fg}" text-anchor="middle">${esc(l)}</text>`});s+='</g>'}
-  else if(it.t==='text')s+=`<text x="${f(it.x)}" y="${f(it.y)}" font-size="${f(it.size*25.4/72)}" font-family="Arial,Helvetica,sans-serif" font-weight="bold" fill="${it.fill}" text-anchor="${it.align==='l'?'start':it.align==='r'?'end':'middle'}">${esc(it.text)}</text>`}
+  else if(it.t==='text')s+=`<text x="${f(it.x)}" y="${f(it.y)}" font-size="${f(it.size*25.4/72)}" font-family="Arial,Helvetica,sans-serif" font-weight="${it.b===false?'normal':'bold'}" fill="${it.fill}" text-anchor="${it.align==='l'?'start':it.align==='r'?'end':'middle'}">${esc(it.text)}</text>`}
  return s}
 function thumbSvg(key){const B=S.book,{items}=layoutPage(key,{light:true});
  return`<svg viewBox="0 0 ${B.w} ${B.h}" xmlns="http://www.w3.org/2000/svg"><svg x="0" y="0" width="${B.w}" height="${B.h}" viewBox="0 0 ${B.w} ${B.h}" overflow="hidden">${itemsSvg(items)}</svg></svg>`}
+
+
+/* ============ texto corrido (parágrafos justificados, negrito/normal, linhas em branco) ============ */
+// markup: **negrito**, {_30} = linha em branco de 30 mm
+function rmk(s,bold){const out=[];let b=!!bold;s.split(/(\*\*|\{_\d+\})/).forEach(t=>{if(t==='**')b=!b;else if(/^\{_\d+\}$/.test(t))out.push({u:+t.slice(2,-1)});else if(t)out.push({t,b})});return out}
+function rtxtLayout(e){const items=[],K=e.k||1,col=e.color||'#000000';let y=e.y,first=true;
+ for(const p of e.paras){const sz=(p.s||e.size||11)*K,mm=sz*25.4/72,lh=mm*(p.l||1.32);if(!first)y+=(p.g||0)*K;first=false;
+  const words=[];let cur=[];const flush=()=>{if(cur.length){words.push(cur);cur=[]}};
+  rmk(p.r,p.b).forEach(s=>{if(s.u){cur.push({u:s.u*K});flush();return}
+   for(const ch of s.t){if(/\s/.test(ch))flush();else{const l=cur[cur.length-1];if(l&&l.b===s.b&&!l.u)l.t+=ch;else cur.push({t:ch,b:s.b})}}});flush();
+  const sp=textW(' ',sz,false),ww=w=>w.reduce((a,g)=>a+(g.u?g.u:textW(g.t,sz,g.b)),0);
+  const lines=[];let ln=[],wd=0,avail=e.w-(p.i||0);
+  for(const w of words){const x=ww(w);if(ln.length&&wd+sp+x>avail+.01){lines.push(ln);ln=[];wd=0;avail=e.w}ln.push({w,x});wd+=(ln.length>1?sp:0)+x}
+  if(ln.length)lines.push(ln);
+  lines.forEach((L,li)=>{const last=li===lines.length-1,ind=li===0?(p.i||0):0,room=e.w-ind,sum=L.reduce((a,q)=>a+q.x,0);
+   let gap=sp,x0=e.x+ind;if(p.a==='j'&&!last&&L.length>1)gap=(room-sum)/(L.length-1);
+   else{const tot=sum+sp*(L.length-1);if(p.a==='c')x0+=(room-tot)/2;else if(p.a==='r')x0+=room-tot}
+   const base=y+lh*.78;let x=x0;
+   L.forEach(q=>{q.w.forEach(g=>{if(g.u){items.push({t:'rect',x,y:base+mm*.14,w:g.u,h:.22,fill:col});x+=g.u}
+     else{items.push({t:'text',text:g.t,x,y:base,size:sz,fill:col,align:'l',b:!!g.b,id:e.id});x+=textW(g.t,sz,g.b)}});x+=gap});
+   y+=lh})}
+ return{items,h:y-e.y}}
+// fixa 2 páginas (frente e verso) no início do miolo; cartões continuam depois delas
+function addInfoPages(){const L=S.layout;if(!L)return toast('Sem layout');if(S.pages.miolo.some(p=>p.fixed==='info'))return toast('Páginas já existem');
+ const per=L.cols*L.rows,sb=safeBox(L,S.book),n=2,old=S.cards,nc={};
+ for(const k of Object.keys(old))nc[+k+n*per]=old[k];S.cards=nc;
+ const mk=()=>({fixed:'info',removed:per,extras:[]});S.pages.miolo.unshift(mk(),mk());S.mioloMin=S.pages.miolo.length;
+ const X=sb.x+4,W=sb.w-8,P=(r,o)=>Object.assign({r},o||{}),T=(pg,e)=>{e.id='e'+Date.now()+Math.random().toString(36).slice(2,6);e.x=e.x??X;e.y=e.y??sb.y+2;e.w=e.w??W;pg.extras.push(e);return e};
+ const bars=pg=>{[sb.x,sb.x+sb.w-.7].forEach(x=>T(pg,{type:'box',x,y:sb.y,w:.7,h:sb.h,sides:'tblr',lw:.35,color:'#000000'}))};
+ const fit=(pg,e)=>{for(let k=1;k>.6;k-=.02){e.k=k;const h=rtxtLayout(e).h;if(h<=sb.h-4){e.h=h;return}}e.h=rtxtLayout(e).h};
+ const A=S.pages.miolo[0],B=S.pages.miolo[1];bars(A);bars(B);
+ // ---------- FRENTE ----------
+ const eA=T(A,{type:'rtxt',size:12,paras:[
+  P('REVISTAS – VOUCHERS IMPRESSA E DIGITAL',{a:'c',s:18,b:1}),
+  P('“meu público-alvo é você”',{a:'c',s:18,b:1,g:4}),
+  P('1-  Autorizamos a empresa MKT AMAZÔNIA CNPJ 42.947.413/0001-28 o uso de nossa imagem institucional; **MARCA e foto(s)** do(s) nosso(s) estabelecimento(s), podendo coletar referidas imagens nas redes sociais para veiculação nas **REVISTAS – VOUCHERS** impresso e digital denominada **“meu público-alvo é você”** e nas plataformas da MKT AMAZÔNIA.',{a:'j',g:5,i:2}),
+  P('2-  Ratificamos neste ato que, teremos o compromisso no investimento mensal em adquirir de forma recorrente no mínimo 100 exemplares por mês das **REVISTAS - VOUCHERS** impressas **“meu público-alvo é você”**.',{a:'j',g:5,i:5}),
+  P('3-  Fica pactuado entre as partes que, em não havendo investimento mensal **(aquisição de REVISTAS – VOUCHERS)** no mês em curso, estamos desde já, autorizando a supressão imediata da veiculação de nossa **MARCA e foto(s)** nas **REVISTAS – VOUCHERS** impressas, digital e nas plataformas da MKT AMAZÔNIA.',{a:'j',g:5,i:8}),
+  P('**EMPRESA:**{_120}',{a:'l',g:7}),
+  P('**CNPJ:**{_66} **Cel:**{_58}',{a:'l',g:3.5}),
+  P('**RESPONSÁVEL(ass):**{_105}',{a:'l',g:3.5}),
+  P('**(NOME DO RESP EM LETRA DE FORMA):**{_95}',{a:'l',g:3,s:7}),
+  P('**CPF:**{_75} **Cel:**{_58}',{a:'l',g:3.5}),
+  P('**MANAUS,**{_14} **/**{_14} **/**{_16}',{a:'l',g:4}),
+  P('ATENÇÃO!',{a:'c',s:22,b:1,g:6}),
+  P('As **REVISTAS - VOUCHERS “meu público-alvo é você”** nos modos digital e impresso, serão distribuídas **40.000 REVISTAS - VOUCHERS por mês,** aos Parceiros, Anunciantes colaborativos e Empresas preferenciais, públicas e privadas. Essas **REVISTAS - VOUCHERS** através dos colaboradores(as) e seus dependentes serão utilizadas para serem atendidos(as) às Clínicas de preços reduzidos. As **REVISTAS - VOUCHERS serão retidas nas Clínicas parceiras,** em seguida, serão recolhidas para nossa empresa, (engenharia reversa), com a finalidade de levantarmos métricas para analisar e orientar as refinações prevendo **retenção dos clientes e sua fidelização às Clínicas parceiras e anunciantes colaborativos.**',{a:'j',g:3,s:11.5}),
+  P('CEO – Petrolino Costa de Souza',{a:'r',g:5,s:11.5}),
+  P('**MKT AMAZÔNIA**',{a:'r',g:2,s:11.5})]});
+ // caixa final (na frente) — posicionada logo abaixo do texto
+ const bt=T(A,{type:'rtxt',size:11.5,x:X+45,w:W-47,paras:[P('É o comprovante que **garante o atendimento nas clínicas parceiras** dos colaboradores e seus dependentes das empresas anunciantes.',{a:'j'})]}),
+  lab=T(A,{type:'rtxt',size:13,x:X+1,w:44,paras:[P('**REVISTA – VOUCHER:**',{a:'l',s:12})]}),boxA=T(A,{type:'box',x:X-1,w:W+2,lw:.35,color:'#000000'});
+ const placeA=k=>{eA.k=k;eA.h=rtxtLayout(eA).h;const yb=eA.y+eA.h+4;bt.k=k;bt.y=yb+2.5;bt.h=rtxtLayout(bt).h;lab.k=k;lab.y=yb+2.5+(bt.h-5)/2;lab.h=6;boxA.y=yb;boxA.h=bt.h+5;return boxA.y+boxA.h};
+ for(let k=1;k>.6;k-=.02)if(placeA(k)<=sb.y+sb.h-1)break;
+ // ---------- VERSO ----------
+ const eB=T(B,{type:'rtxt',size:11,paras:[
+  P('Manaus,{_26} de julho de 2025',{a:'r',s:11}),
+  P('**JUNTE-SE A NÓS E APROVEITE OS BENEFÍCIOS DE UMA PARCERIA EXCLUSIVA**',{a:'c',s:12.5,g:5}),
+  P('Sua **MARCA** tem uma trajetória de sucesso, inovação e credibilidade. Agora chegou a hora de consolidar ainda mais uma posição no mercado! Apresentamos nossa **REVISTA - VOUCHER “B2B” “meu público-alvo é você”**, uma publicação exclusiva e estratégica que reúne milhares de empresas bem-sucedidas e de alto desempenho em seus segmentos, com vertente digital, nosso projeto é: **ÚNICO, INÉDITO, INOVADOR, AUTOSSUSTENTÁVEL E ESCALÁVEL.**',{a:'j',g:4}),
+  P('Aqui, apenas **MARCAS** de excelência são destacadas, garantindo autoridade, visibilidade e reconhecimento entre tomadores de decisão, empresários influentes e um público qualificado que valoriza empresas confiáveis e diferenciadas.',{a:'j',g:3.5}),
+  P('Por que sua Empresa merece estar na revista especializada em divulgar excepcionalidades?',{a:'l',g:3.5}),
+  P('**1 -  Alta Exposição:** Faremos distribuição mensal de **40.000 exemplares de REVISTAS – VOUCHERS,** essa iniciativa garante que sua **MARCA** alcance os clientes no lugar e momento certos.',{a:'j',g:3,i:2}),
+  P('**2 -  Reconhecimento:** Haverá redução substancial do custo de aquisição de cliente (CAC), pois encaminharemos milhares de Clientes, prontos para vender ou comprar vossos produtos ou serviços.',{a:'j',g:3,i:3}),
+  P('**3 -  Autoridade:** Sua **MARCA** será percebida como referência no setor de sua atuação, conquistando ainda mais a confiança do mercado. Atuaremos para fortalecer o branding (reputação) de sua **MARCA.**',{a:'j',g:3,i:3}),
+  P('**4 -  Aproximação com empresas de portes e segmentos variados:** Conecte-se com outras milhares de marcas divulgadas na **REVISTA - VOUCHER** e expanda suas oportunidades de negócios.',{a:'j',g:3,i:2}),
+  P('**5 -  Benefícios Exclusivo para seus colaboradores(as) e dependentes:** Além da preferência que certamente sua empresa atingirá no mercado, poderá oferecer para sua equipe vantagens especiais com preços reduzidos, quais sejam; acesso a uma rede de **Clínicas médicas, laboratórios, odontologia, imagens, farmácias, óticas, escolas de idiomas, academias, pet shops...** benefícios valiosos que fortalecem o vínculo com seus colaboradores com objetivo óbvio de reter talentos.',{a:'j',g:3,i:1}),
+  P('Empresas de alto nível anunciam onde os grandes estão. Sua empresa não pode ficar de fora!',{a:'l',g:3.5})]});
+ const bb=T(B,{type:'rtxt',size:11,x:X+1.5,w:W-3,paras:[P('**Além das empresas Anunciantes colaborativas, (incluídas na revista), também receberão mensalmente REVISTAS - VOUCHERS: 62 Prefeituras no Am, 2.000 empresas que tem mais de 50 colaboradores no Am, Órgãos nas 3 esferas de governo, 500 maiores recolhedores de ICMS do Am, 600 Indústrias do PIM-Am, Suframa, Exército, Aeronáutica, Marinha, Cooperativas, Fundações, Associações, Sindicatos, Institutos, Financeiras, Seguradoras, Corretoras, Fecomércio, CDL, Fieam, Afeam, BASA...**',{a:'j'})]}),
+  boxB=T(B,{type:'box',x:X,w:W,lw:.3,color:'#000000'}),
+  cc=T(B,{type:'rtxt',size:11.5,x:X,w:W,paras:[
+  P('Para se juntar ao nosso processo **ganha-ganha,** preencha o formulário com nosso **consultor de vendas** ou entre em contato no whatsapp (93)99100-7900 e-mail: petrolino2411costa@gmail.com',{a:'l',s:11.5}),
+  P('Estamos à disposição para apresentar informações adicionais.',{a:'l',g:3.5,s:11.5}),
+  P('Atenciosamente,',{a:'l',g:5,s:11.5}),
+  P('CEO -  Petrolino Costa de Souza',{a:'r',g:-4.6,s:11.5}),
+  P('**MKT AMAZÔNIA**',{a:'r',g:3,s:11.5})]});
+ const placeB=k=>{eB.k=k;eB.h=rtxtLayout(eB).h;const y2=eB.y+eB.h+4;bb.k=k;bb.y=y2+2;bb.h=rtxtLayout(bb).h;boxB.y=y2;boxB.h=bb.h+4;cc.k=k;cc.y=y2+bb.h+9;cc.h=rtxtLayout(cc).h;return cc.y+cc.h};
+ for(let k=1;k>.6;k-=.02)if(placeB(k)<=sb.y+sb.h-1)break;
+ cur='miolo:0';selCard=selExtra=selImg=null;dirty();toast('Folha frente/verso adicionada no início do miolo');return{A:A.extras.map(e=>[e.type,e.y,e.h,e.k]),B:B.extras.map(e=>[e.type,e.y,e.h,e.k])}}
 
 /* ============ extras / avisos ============ */
 function extraWarn(key){const pg=getPg(key),w=[];if(!key.startsWith('miolo:')||!S.layout)return w;const{info}=layoutPage(key,{light:true}),g=MIN_GAP;
@@ -936,7 +1020,7 @@ function impose(n){const s=[];for(let k=0;k<n/4;k++){s.push([n-1-2*k,2*k]);s.pus
 const B_marks=()=>S.book.marks;
 async function buildCanoa(keys,label,normal=false,clean=false){
  const{PDFDocument,StandardFonts,rgb,pushGraphicsState,popGraphicsState,rectangle,clip,endPath,moveTo,lineTo,appendBezierCurve,closePath}=PDFLib;
- const B=S.book,M=clean?0:B_marks(),b=clean?0:S.book.bleed,doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.HelveticaBold);
+ const B=S.book,M=clean?0:B_marks(),b=clean?0:S.book.bleed,doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.HelveticaBold),fontR=await doc.embedFont(StandardFonts.Helvetica);
  const SW=(normal?1:2)*B.w+2*M,SH=B.h+2*M,imgs=new Map(),col=hx=>{const m=CMYKMAP[hx.toUpperCase()];if(m)return PDFLib.cmyk(m[0]/100,m[1]/100,m[2]/100,m[3]/100);const[r,g,b]=hex2rgb(hx),k=1-Math.max(r,g,b);return k>=1?PDFLib.cmyk(0,0,0,1):PDFLib.cmyk((1-r-k)/(1-k),(1-g-k)/(1-k),(1-b-k)/(1-k),k)};
  const emb=async src=>{if(!imgs.has(src)){const by=Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0));imgs.set(src,/image\/png/.test(src.slice(0,30))?await doc.embedPng(by):await doc.embedJpg(by))}return imgs.get(src)};
  const lay=keys.map(k=>k?layoutPage(k).items:[{t:'rect',x:-b,y:-b,w:B.w+2*b,h:B.h+2*b,fill:'#ffffff'}]);
@@ -961,8 +1045,8 @@ async function buildCanoa(keys,label,normal=false,clean=false){
      const t0=it.capH-it.lines.length*it.lhm;it.lines.forEach((l,i)=>{const s=pdfText(l),w=font.widthOfTextAtSize(s,it.size);
       pg.drawText(s,{x:X0+Wd/2-w/2,y:Yt-Hh+(it.capH-(t0/2+i*it.lhm+it.lhm/2+.716*it.size*25.4/72/2))*MM,size:it.size,font,color:col(it.fg)})});
      pg.pushOperators(popGraphicsState())}
-    else if(it.t==='text'){const s=pdfText(it.text),w=font.widthOfTextAtSize(s,it.size);
-     pg.drawText(s,{x:(ox+it.x)*MM-(it.align==='l'?0:it.align==='r'?w:w/2),y:Hpt-(M+it.y)*MM,size:it.size,font,color:col(it.fill)})}}
+    else if(it.t==='text'){const F=it.b===false?fontR:font,s=pdfText(it.text),w=F.widthOfTextAtSize(s,it.size);
+     pg.drawText(s,{x:(ox+it.x)*MM-(it.align==='l'?0:it.align==='r'?w:w/2),y:Hpt-(M+it.y)*MM,size:it.size,font:F,color:col(it.fill)})}}
    pg.pushOperators(popGraphicsState())}
   if(clean)continue; // sem sangria e sem marcas
   // marcas de corte + dobra
@@ -1094,7 +1178,7 @@ const _rp=renderPreview;renderPreview=function(){_rp();const L=S.layout,pg=getPg
 // etiqueta de tipo na lista de páginas
 const _bs=buildSeq;buildSeq=function(){_bs();const L=S.layout,per=L?L.cols*L.rows:0;
  document.querySelectorAll('#seq .pg').forEach(el=>{const k=el.dataset.k;let t,c='v';
-  if(k.startsWith('miolo:')){const pg=getPg(k);if(L&&(pg.removed||0)<per){t='Cards';c=''}else{const tx=(pg.extras||[]).some(e=>e.type==='text'),im=(pg.imgs&&pg.imgs.length)||(pg.extras||[]).some(e=>e.type==='img');t=tx&&im?'Texto+Img':tx?'Texto':im?'Imagem':'Vazia';c=tx?'t':im?'i':'v'}}
+  if(k.startsWith('miolo:')){const pg=getPg(k);if(L&&(pg.removed||0)<per){t='Cards';c=''}else{const tx=(pg.extras||[]).some(e=>e.type==='text'||e.type==='rtxt'),im=(pg.imgs&&pg.imgs.length)||(pg.extras||[]).some(e=>e.type==='img');t=tx&&im?'Texto+Img':tx?'Texto':im?'Imagem':'Vazia';c=tx?'t':im?'i':'v'}}
   else{t='Capa';c='c'}el.querySelector('b').insertAdjacentHTML('beforeend','<em class="'+c+'">'+t+'</em>')})};
 // carregando
 document.body.insertAdjacentHTML('beforeend','<div id="busy"><div class="spin"></div><span id="busyT"></span></div>');

@@ -689,7 +689,10 @@ const COVER0={bg:'#0b1f5c',mT:8,mL:8,mR:8,mB:8,gap:3,rad:4,topN:5,botN:5,cellMax
  midCols:2,midRows:1,adText:'ANUNCIE AQUI',adBg:'#ffffff',adFg:'#d90000',adSize:16,cells:{}};
 let cvLogoP=0,cvSel='t0';
 function ensureCover(){if(!S.cover)S.cover={};for(const k in COVER0)if(S.cover[k]===undefined)S.cover[k]=JSON.parse(JSON.stringify(COVER0[k]));
- if(!S.cover.logo&&!S.cover.logoInit&&!cvLogoP){cvLogoP=1;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,900/im.width);c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);Object.assign(S.cover,{logo:c.toDataURL('image/jpeg',.92),lw:c.width,lh:c.height,logoInit:true});dirty()};im.src='assets/logo-b2btech-gpt.png'}
+ if(S.cover.logoV!==2&&!cvLogoP){cvLogoP=1;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,1200/im.width);c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);
+  const d=x.getImageData(0,0,c.width,c.height).data;let x0=c.width,y0=c.height,x1=0,y1=0;for(let y=0;y<c.height;y++)for(let q=0;q<c.width;q++){const k=(y*c.width+q)*4;if(Math.abs(d[k]-38)+Math.abs(d[k+1]-17)+Math.abs(d[k+2]-11)>70){if(q<x0)x0=q;if(q>x1)x1=q;if(y<y0)y0=y;if(y>y1)y1=y}}
+  const p=Math.round(.03*c.width);x0=Math.max(0,x0-p);y0=Math.max(0,y0-p);x1=Math.min(c.width,x1+p);y1=Math.min(c.height,y1+p);const o=document.createElement('canvas');o.width=x1-x0;o.height=y1-y0;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);
+  Object.assign(S.cover,{logo:o.toDataURL('image/jpeg',.93),lw:o.width,lh:o.height,logoV:2});dirty()};im.src='assets/logo-b2btech-gpt.png'}
  return S.cover}
 function fitText(items,t,x,y,w,h,fg,maxPt,pad=2){let sz=maxPt,lines=[];
  for(;sz>=4;sz-=.5){lines=wrapText(t,sz,w-2*pad);const lh=sz*25.4/72*1.15;if(lines.length&&lines.length*lh<=h-2*pad+.01&&lines.every(l=>textW(l,sz)<=w-2*pad))break}
@@ -705,7 +708,7 @@ function coverLayout(o){const B=S.book,c=ensureCover(),items=[],g=c.gap,x0=c.mL,
  const blocks=[hT>0,true,c.bandOn,true,hB>0].filter(Boolean).length,avail=Math.max(30,ih-hT-hB-hBand-(blocks-1)*g),hLogo=avail*c.logoPct/100,hMid=avail-hLogo;let y=y0;
  if(hT){row('t',c.topN,y,false);y+=hT+g}
  items.push({t:'rect',x:x0,y,w:iw,h:hLogo,fill:c.logoBg,r:R});
- if(c.logo&&!o.light){const s=Math.min((iw-6)/c.lw,(hLogo-6)/c.lh);items.push({t:'img',src:c.logo,x:x0+(iw-c.lw*s)/2,y:y+(hLogo-c.lh*s)/2,w:c.lw*s,h:c.lh*s})}
+ if(c.logo&&!o.light){const s=Math.min((iw-8)/c.lw,(hLogo-8)/c.lh);items.push({t:'img',src:c.logo,x:x0+(iw-c.lw*s)/2,y:y+(hLogo-c.lh*s)/2,w:c.lw*s,h:c.lh*s})}
  y+=hLogo+g;
  if(c.bandOn){items.push({t:'rect',x:x0,y,w:iw,h:c.bandH,fill:c.bandBg,r:R});if(!o.light)fitText(items,c.bandText,x0,y,iw,c.bandH,c.bandFg,c.bandSize,1.5);y+=c.bandH+g}
  const mc=Math.max(1,c.midCols),mr=Math.max(1,c.midRows),mw=(iw-(mc-1)*g)/mc,mh=(hMid-(mr-1)*g)/mr;
@@ -967,8 +970,8 @@ $('#insp').addEventListener('click',e=>{const id=e.target.id,pg=getPg(cur);
  if(id==='cvCellLogo')return pickImage(im=>{const c=ensureCover(),d=c.cells[cvSel]||(c.cells[cvSel]={});Object.assign(d,{logo:im.src,lw:im.w,lh:im.h});dirty()});
  if(id==='cvCellLogoX'){const d=ensureCover().cells[cvSel];if(d){delete d.logo}dirty();return}
  if(id==='cvCellR'){delete ensureCover().cells[cvSel];dirty();return}
- if(id==='cvLogo')return pickImage(im=>{Object.assign(ensureCover(),{logo:im.src,lw:im.w,lh:im.h,logoInit:true});dirty()});
- if(id==='cvLogoR'){Object.assign(ensureCover(),{logo:'',logoInit:false});cvLogoP=0;ensureCover();return}
+ if(id==='cvLogo')return pickImage(im=>{Object.assign(ensureCover(),{logo:im.src,lw:im.w,lh:im.h,logoV:2});dirty()});
+ if(id==='cvLogoR'){Object.assign(ensureCover(),{logo:'',logoV:0});cvLogoP=0;ensureCover();return}
  if(id==='iBgR'){delete (S.cards[selCard]||{}).bg}else if(id==='iBarR'){delete (S.cards[selCard]||{}).barBg}
  else if(id==='iLogo'){const k=selCard;return pickImage(im=>{const cd=S.cards[k]||(S.cards[k]={});cd.logo=im.src;cd.lw=im.w;cd.lh=im.h;delete cd.logoUrl;dirty()})}
  else if(id==='iPage'){const cd=S.cards[selCard]||{};const d={name:cd.name||'Empresa',bg:cd.bg||S.layout.cardBg,wa:cd.wa||'',fb:cd.fb||'',ig:cd.ig||'',addr:cd.addr||'',logo:cd.logoUrl||''};

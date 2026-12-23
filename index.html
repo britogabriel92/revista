@@ -960,6 +960,8 @@ async function cPushObj(name,obj){const{json,imgs}=await pack(obj),fs=await dFil
  await dPut(name,json)}
 async function cPush(){if(!CL.tok||CL.busy)return;CL.busy=true;try{
   if(!CL.base){const m=await dMeta();if(m){CL.busy=false;return cPull(true)}}
+  {const m=await dMeta();if(m){const q=m.appProperties,rr=+q.rev||0; // nunca sobrescrever um projeto mais novo de outro aparelho: baixa primeiro
+   if(q.dev!==CL.dev&&rr!==CL.base&&rr>=(S.savedAt||0)){CL.busy=false;return cPull()}}}
   const rev=S.savedAt||Date.now();await cPushObj('proj.json',S);await dPut('meta.json',JSON.stringify({rev,dev:CL.dev}));CL.rev=rev;setBase(rev);CL.err='';CL.at=Date.now()}catch(e){CL.err=String(e.message||e)}CL.busy=false;cStat()}
 const cur0=v=>v===undefined?{cur,selCard}:(cur=v.cur,selCard=v.selCard);
 // o projeto do GitHub vence se mudou e este aparelho não tem edição mais nova; na 1ª vez vence o mais cheio; nunca troca por um bem menor

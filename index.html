@@ -680,8 +680,13 @@ function layoutPage(key,o={}){
   else if(e.type==='text'&&!o.light){const ls=String(e.text).split('\n'),sz=e.size,lh=sz*25.4/72*1.2;
    ls.forEach((l,i)=>items.push({t:'text',text:l,x:e.align==='l'?e.x:e.align==='r'?e.x+e.w:e.x+e.w/2,y:e.y+.8*sz*25.4/72+i*lh,size:sz,fill:e.color,align:e.align,id:e.id}))}
  });
+
+ if(isM&&!o.light&&pg.fixed!=='voucher'){const nc=numCfg();if(nc.on){const n=seq().findIndex(s=>s.key===key)+1,foot=L&&L.footerOn&&!pg.fixed,fb=foot?(L.autoBar?autoBarColor(bg):L.footerBg):bg,sz=nc.size,fg=contrast(fb),
+  y=foot?H-L.footerH/2+.716*sz*25.4/72/2:H-7,right=n%2===1,m=(L&&L.mRight)||10,ml=(L&&L.mLeft)||10;
+  items.push({t:'text',text:String(n),x:nc.pos==='c'?W/2:right?W-m:ml,y,size:sz,fill:fg,align:nc.pos==='c'?'c':right?'r':'l'})}}
  info.imgRects=imgRects;
  return{items,slots,info}}
+function numCfg(){if(!S.num)S.num={on:true,pos:'o',size:10};return S.num}
 
 
 /* ============ capa (tudo editável pelo painel) ============ */
@@ -987,6 +992,7 @@ var buildInsp=function(){const el=$('#insp');let h='';
   ${e.type==='text'?`<div class="f t"><label>Texto</label><input type="text" data-e="text" value="${esc(e.text)}"></div>${n('size','Fonte pt')}<div class="f t"><label>Cor</label><input type="color" data-e="color" value="${e.color}"></div><div class="f t"><label>Alinh.</label><select data-e="align"><option value="l">Esq</option><option value="c">Centro</option><option value="r">Dir</option></select></div>`:''}
   <button class="sm" id="eDel">Excluir</button></div></details>`}}
  if(cur==='capa')h=coverPanel()+h;
+ {const nc=numCfg();h+=`<details class="grp"><summary>Numeração das páginas</summary><div><div class="f t"><label>Numerar páginas</label><input type="checkbox" data-nm="on" ${nc.on?'checked':''}></div><div class="f t"><label>Posição</label><select data-nm="pos"><option value="o"${nc.pos==='o'?' selected':''}>Canto externo</option><option value="c"${nc.pos==='c'?' selected':''}>Centro</option></select></div><div class="f t"><label>Tamanho pt</label><input type="number" data-nm="size" min="6" max="24" step="0.5" value="${nc.size}"></div><p class="hint">Automática: conta da capa (pág. 1) e se ajusta sozinha quando entram ou saem páginas. Não aparece na capa, contra-capa, versos nem no voucher.</p></div></details>`}
  h+=`<details class="grp"><summary>Página: ${esc(seq().find(s=>s.key===cur)?.name||'')}</summary><div>
   <div class="f t"><label>Cor de fundo</label><span><input type="color" id="pBg" value="${pageBgOf(cur)}"> <button class="sm" id="pBgR">padrão</button> <button class="sm" id="pBgAll">todas</button></span></div>
   <div><div class="hint" style="margin:0 0 4px">Paleta CMYK (clique para escolher a cor da página):</div>${FAMS.map(f=>`<div style="display:flex;gap:4px;margin-bottom:3px;align-items:center"><span style="width:58px;font-size:11px;color:var(--mut)">${f.n}</span>${f.vs.map(x=>`<button data-sw="${x.hex}" title="C${x.v[0]} M${x.v[1]} Y${x.v[2]} K${x.v[3]}" style="width:26px;height:22px;padding:0;border-radius:6px;background:${x.hex}"></button>`).join('')}</div>`).join('')}</div>
@@ -998,6 +1004,7 @@ var buildInsp=function(){const el=$('#insp');let h='';
  el.innerHTML=h;const pgm=$('#pArtM');if(pgm)pgm.value=getPg(cur).artMode||'bleed';
  el.querySelectorAll('[data-e]').forEach(i=>{const e=getPg(cur).extras.find(x=>x.id===selExtra);if(i.tagName==='SELECT')i.value=e.align})}
 $('#insp').addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.nm){const nc=numCfg(),k=t.dataset.nm;if(t.type==='checkbox')nc[k]=t.checked;else if(t.type==='number'){const v=parseFloat(t.value);if(v!==v)return;nc[k]=Math.min(24,Math.max(6,v))}else nc[k]=t.value;dirty(true);return}
  if(t.dataset.cv){const c=ensureCover(),k=t.dataset.cv;if(t.type==='checkbox')c[k]=t.checked;else if(t.type==='number'){const v=parseFloat(t.value);if(v!==v)return;c[k]=Math.min(+t.max,Math.max(+t.min,v))}else c[k]=t.value;if(k==='bg')delete getPg('capa').bg;dirty(true);return}
  if(t.dataset.cc){const c=ensureCover(),d=c.cells[cvSel]||(c.cells[cvSel]={});d[t.dataset.cc]=t.value;dirty(true);return}
  if(t.id==='iBg'||t.id==='iBar'||t.id==='iTx'){const cd=S.cards[selCard]||(S.cards[selCard]={});if(t.id==='iBg')cd.bg=t.value;if(t.id==='iBar')cd.barBg=t.value;if(t.id==='iTx')cd.barText=t.value;dirty(true)}
@@ -1005,7 +1012,7 @@ $('#insp').addEventListener('input',e=>{const t=e.target;
  else if(t.id==='pBg'){getPg(cur).bg=t.value;dirty(true)}
  else if(t.dataset.c){(S.cards[selCard]||(S.cards[selCard]={}))[t.dataset.c]=t.value;dirty(true)}
  else if(t.dataset.e){const x=getPg(cur).extras.find(q=>q.id===selExtra);x[t.dataset.e]=t.type==='number'?parseFloat(t.value)||0:t.value;clampExtra(x);dirty(true)}});
-$('#insp').addEventListener('change',e=>{if(e.target.id==='cvSel'){cvSel=e.target.value;dirty();return}if(e.target.dataset.cv){dirty();return}
+$('#insp').addEventListener('change',e=>{if(e.target.id==='cvSel'){cvSel=e.target.value;dirty();return}if(e.target.dataset.cv){dirty();return}if(e.target.dataset.nm){dirty(true);return}
  if(e.target.dataset.c==='cat'||e.target.dataset.c==='name'){if(sortCards())toast('Cards reordenados A–Z');dirty();return}
  if(e.target.id==='pArtM'){getPg(cur).artMode=e.target.value;dirty()}});
 $('#insp').addEventListener('click',e=>{const id=e.target.id,pg=getPg(cur);
@@ -1135,7 +1142,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261223163405';
+const BUILD='20261223163845';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
@@ -1153,7 +1160,10 @@ async function gh(url,o={}){const r=await fetch(url,{...o,headers:{...ghH(),...o
 async function dFiles(force){if(CL.files&&!force)return CL.files;const j=await(await gh(API+'/git/trees/'+GH.br+'?recursive=1&t='+Date.now())).json(),m=new Map();
  for(const x of j.tree||[]){if(x.type!=='blob')continue;const p=x.path;let n=null;if(p==='data/proj.json')n='proj.json';else if(p==='data/meta.json')n='meta.json';else if(/^data\/img\/[0-9a-f]{40}\.txt$/.test(p))n='img-'+p.slice(9,49);else if(/^data\/ed\/.+\.json$/.test(p))n='ed-'+p.slice(8);if(n)m.set(n,{sha:x.sha,path:p})}return CL.files=m}
 // leitura: raw.githubusercontent (sem limite de API); o parâmetro ?t= evita cópia velha em cache
-async function dGet(name){const r=await fetch(RAW+gpath(name)+(/^img-/.test(name)?'':'?t='+Date.now()));if(r.status===404)return null;if(!r.ok)throw new Error('GitHub '+r.status);return r.text()}
+/* raw.githubusercontent atrasa vários minutos mesmo com ?t=; a API (revalidação 304 não conta no limite) entrega na hora */
+async function dGet(name){const im=/^img-/.test(name);
+ if(!im){try{const q=await fetch(API+'/contents/'+gpath(name)+'?ref='+GH.br,{cache:'no-cache',headers:{Accept:'application/vnd.github.raw',...(CL.tok?{Authorization:'Bearer '+CL.tok}:{})}});if(q.status===404)return null;if(q.ok)return q.text()}catch(e){}}
+ const r=await fetch(RAW+gpath(name)+(im?'':'?t='+Date.now()));if(r.status===404)return null;if(!r.ok)throw new Error('GitHub '+r.status);return r.text()}
 async function dMeta(){const t=await dGet('meta.json');if(!t)return null;const j=JSON.parse(t);return{appProperties:{rev:String(j.rev),dev:j.dev}}}
 async function dPut(name,body){if(!CL.tok)throw new Error('sem token');const p=gpath(name);
  for(let k=0;k<3;k++){const fs=await dFiles(k>0),ex=fs.get(name);const r=await gh(API+'/contents/'+p,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:'dados: '+name,content:b64(body),branch:GH.br,...(ex?{sha:ex.sha}:{})})});
@@ -1209,7 +1219,7 @@ function cDialog(){dlg('<h3>Projeto no GitHub</h3><p style="font-size:13px;margi
  if(g('clSet'))g('clSet').onclick=async()=>{const v=g('clTok').value.trim();if(!v)return;try{const r=await fetch(API,{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+v}});const j=await r.json();if(!r.ok)throw new Error('token recusado');if(!(j.permissions&&j.permissions.push))throw new Error('esse token não tem permissão de escrita');CL.tok=v;localStorage.rev_gh=v;CL.err='';$('#dlg').close();cStat();toast('Salvamento ativado');S.savedAt=S.savedAt||Date.now();await cPull(true);await cPush()}catch(e){toast('Erro: '+e.message)}};
  cDiag().then(t=>{const e=g('clDbg');if(e)e.textContent=t})})}
 function cInit(){const el=document.createElement('button');el.id='clChip';el.onclick=()=>cDialog();$('#sbar').append(el);cStat();
- cPull(true).then(()=>{if(CL.tok&&S.layout&&cnt(S)>20){if(!S.vouchOn)S.vouchOn=true;dirty();const has=S.pages.miolo.some(p=>p.fixed==='info');if((!S.infoDone&&!has)||(has&&S.infoV!==4)){if(has)removeInfoPages();S.infoDone=true;S.infoV=4;addInfoPages()}}});setInterval(()=>{if(!document.hidden)cPull()},CL.tok?6000:15000);addEventListener('focus',()=>cPull())}
+ cPull(true).then(()=>{if(CL.tok&&S.layout&&cnt(S)>20){if(!S.vouchOn)S.vouchOn=true;dirty();const has=S.pages.miolo.some(p=>p.fixed==='info');if((!S.infoDone&&!has)||(has&&S.infoV!==4)){if(has)removeInfoPages();S.infoDone=true;S.infoV=4;addInfoPages()}}});setInterval(()=>{if(!document.hidden)cPull()},CL.tok?5000:90000)/* sem token a API tem limite de 60/h: 1 consulta a cada 90 s + ao voltar ao app */;addEventListener('focus',()=>cPull())}
 addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveT);persist()}});addEventListener('pagehide',()=>{clearTimeout(saveT);persist()});
 async function restoreMenu(){const ks=(await kkeys('snap:')).reverse();dlg('<h3>Restaurar versão anterior</h3><p style="margin:0 0 10px;font-size:12px;opacity:.8">Cópias automáticas do navegador (a cada 5 min de edição). A versão atual é salva antes de restaurar.</p>'+(ks.length?ks.map(k=>'<button class="rs" data-k="'+k+'" style="display:block;width:100%;margin:4px 0">'+new Date(+k.slice(5)).toLocaleString('pt-BR')+'</button>').join(''):'<p>Nenhuma cópia ainda.</p>'),()=>{$('#dlgBody').querySelectorAll('.rs').forEach(b=>b.onclick=async()=>{await kput('snap:'+Date.now(),JSON.stringify(S));loadState(await kget(b.dataset.k));$('#dlg').close();dirty();toast('Versão restaurada')})})}
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}

@@ -965,7 +965,7 @@ async function cPull(first){if(CL.busy)return;try{const m=await dMeta();
    if(p.dev===CL.dev){if(rv!==CL.base)setBase(rv)}
    else if(rv!==CL.base){CL.busy=true;try{const t=await dGet('proj.json');const rem=JSON.parse(t),rc=cnt(rem),lc=cnt(S);
     const localNewer=CL.base&&S.savedAt>CL.base+500&&S.savedAt>rv;
-    let win=CL.base?!localNewer:rc>=lc;if(rc*2<lc)win=false;
+    let win=!CL.tok?true:CL.base?!localNewer:rc>=lc;if(rc*2<lc)win=false; // sem token = aparelho só leitura: o GitHub sempre vence
     if(win){if(first)toast('Carregando projeto…');await kput('snap:'+Date.now(),JSON.stringify(S));const c=cur0();loadState(await unpack(t));S.savedAt=rv;BK.prev=JSON.stringify(S);CL.rev=rv;setBase(rv);await kput('proj',BK.prev);cur0(c);dirty();toast('Projeto atualizado ('+rc+' empresas)')}
     else if(CL.tok){setBase(rv);CL.busy=false;S.savedAt=Date.now();await cPush()}}finally{CL.busy=false}}}
   await cEditions();CL.err='';CL.at=Date.now()}catch(e){CL.err=String(e.message||e);CL.busy=false}cStat()}

@@ -564,6 +564,7 @@ const ORDER=['Azul','Laranja','Preto','Verde','Magenta','Amarelo','Ciano','Verme
 function autoColor(i){const f=FAMS.find(x=>x.n===ORDER[i%8]);return f.vs[(Math.floor(i/8)+(i%8)*2)%5].hex}
 // regra: página sem cards (vazia, texto, imagem) = branca; cor automática só com cards
 function pageBgOf(key){const pg=getPg(key);if(pg.bg)return pg.bg;
+ if(key==='capa')return ensureCover().bg;
  if(key.startsWith('miolo:')&&S.layout){const per=S.layout.cols*S.layout.rows;if((pg.removed||0)>=per)return'#ffffff';return S.layout.autoBg?autoColor(+key.slice(6)):S.layout.pageBg}return'#ffffff'}
 const lum=hx=>{hx=hx.replace('#','');const[r,g,b]=[0,2,4].map(i=>parseInt(hx.substr(i,2),16));return(.299*r+.587*g+.114*b)/255};
 const contrast=hx=>lum(hx)>.6?'#000000':'#ffffff';
@@ -635,6 +636,7 @@ function layoutPage(key,o={}){
  items.push({t:'rect',x:-b,y:-b,w:W+2*b,h:H+2*b,fill:bg});
  if(pg.art&&!o.light){const m=pg.artMode==='trim';items.push({t:'img',src:pg.art,x:m?0:-b,y:m?0:-b,w:m?W:W+2*b,h:m?H:H+2*b})}
  let info={safe:null,cells:[]},imgRects=[];
+ if(key==='capa'){const cl=coverLayout(o);cl.items.forEach(t=>items.push(t));info.safe=cl.safe}
  if(L){
   const{ov,sb,ch,gx,gy,x0,y0}=gridGeom(L,B);info.safe=sb;
   const per=L.cols*L.rows,vis=per-(pg.removed||0),idx0=(+key.slice(6))*per,fa=autoBarColor(bg);
@@ -679,6 +681,61 @@ function layoutPage(key,o={}){
  });
  info.imgRects=imgRects;
  return{items,slots,info}}
+
+
+/* ============ capa (tudo editável pelo painel) ============ */
+const COVER0={bg:'#0b1f5c',mT:8,mL:8,mR:8,mB:8,gap:3,rad:4,topN:5,botN:5,cellMaxH:36,catH:6,catText:'CATEGORIA AQUI',catBg:'#ffffff',catFg:'#000000',
+ logoPct:41,logoBg:'#26110b',logo:'',lw:0,lh:0,logoInit:false,bandOn:true,bandH:12,bandBg:'#d90000',bandFg:'#ffffff',bandText:'meu público-alvo é você',bandSize:22,
+ midCols:2,midRows:1,adText:'ANUNCIE AQUI',adBg:'#ffffff',adFg:'#d90000',adSize:16,cells:{}};
+let cvLogoP=0,cvSel='t0';
+function ensureCover(){if(!S.cover)S.cover={};for(const k in COVER0)if(S.cover[k]===undefined)S.cover[k]=JSON.parse(JSON.stringify(COVER0[k]));
+ if(!S.cover.logo&&!S.cover.logoInit&&!cvLogoP){cvLogoP=1;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,900/im.width);c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);Object.assign(S.cover,{logo:c.toDataURL('image/jpeg',.92),lw:c.width,lh:c.height,logoInit:true});dirty()};im.src='assets/logo-b2btech-gpt.png'}
+ return S.cover}
+function fitText(items,t,x,y,w,h,fg,maxPt,pad=2){let sz=maxPt,lines=[];
+ for(;sz>=4;sz-=.5){lines=wrapText(t,sz,w-2*pad);const lh=sz*25.4/72*1.15;if(lines.length&&lines.length*lh<=h-2*pad+.01&&lines.every(l=>textW(l,sz)<=w-2*pad))break}
+ const lh=sz*25.4/72*1.15,t0=y+(h-lines.length*lh)/2;
+ lines.forEach((l,i)=>items.push({t:'text',text:l,x:x+w/2,y:t0+i*lh+lh/2+.716*sz*25.4/72/2,size:sz,fill:fg,align:'c'}))}
+function coverLayout(o){const B=S.book,c=ensureCover(),items=[],g=c.gap,x0=c.mL,iw=B.w-c.mL-c.mR,y0=c.mT,ih=B.h-c.mT-c.mB,cr=Math.max(0,c.rad),R=[cr,cr,cr,cr],sg=1.5,sr=Math.min(cr,1.5),SR=[sr,sr,sr,sr];
+ const cell=(id,x,y,w,h)=>{const d=c.cells[id]||{},bg=d.bg||c.adBg,fg=d.fg||c.adFg;items.push({t:'rect',x,y,w,h,fill:bg,r:R});if(o.light)return;
+  if(d.logo){const s=Math.min((w-4)/d.lw,(h-4)/d.lh);items.push({t:'img',src:d.logo,x:x+(w-d.lw*s)/2,y:y+(h-d.lh*s)/2,w:d.lw*s,h:d.lh*s})}
+  else fitText(items,d.text!=null?d.text:c.adText,x,y,w,h,fg,c.adSize)};
+ const strip=(id,x,y,w)=>{const d=c.cells[id]||{};items.push({t:'rect',x,y,w,h:c.catH,fill:d.catBg||c.catBg,r:SR});if(!o.light)fitText(items,d.cat!=null?d.cat:c.catText,x,y,w,c.catH,d.catFg||c.catFg,8,.8)};
+ const row=(p,n,y,catTop)=>{const cw=(iw-(n-1)*g)/n,ch=Math.min(cw,c.cellMaxH);for(let i=0;i<n;i++){const x=x0+i*(cw+g);if(catTop){strip(p+i,x,y,cw);cell(p+i,x,y+c.catH+sg,cw,ch)}else{cell(p+i,x,y,cw,ch);strip(p+i,x,y+ch+sg,cw)}}};
+ const rowH=n=>n>0?Math.min((iw-(n-1)*g)/n,c.cellMaxH)+sg+c.catH:0,hT=rowH(c.topN),hB=rowH(c.botN),hBand=c.bandOn?c.bandH:0;
+ const blocks=[hT>0,true,c.bandOn,true,hB>0].filter(Boolean).length,avail=Math.max(30,ih-hT-hB-hBand-(blocks-1)*g),hLogo=avail*c.logoPct/100,hMid=avail-hLogo;let y=y0;
+ if(hT){row('t',c.topN,y,false);y+=hT+g}
+ items.push({t:'rect',x:x0,y,w:iw,h:hLogo,fill:c.logoBg,r:R});
+ if(c.logo&&!o.light){const s=Math.min((iw-6)/c.lw,(hLogo-6)/c.lh);items.push({t:'img',src:c.logo,x:x0+(iw-c.lw*s)/2,y:y+(hLogo-c.lh*s)/2,w:c.lw*s,h:c.lh*s})}
+ y+=hLogo+g;
+ if(c.bandOn){items.push({t:'rect',x:x0,y,w:iw,h:c.bandH,fill:c.bandBg,r:R});if(!o.light)fitText(items,c.bandText,x0,y,iw,c.bandH,c.bandFg,c.bandSize,1.5);y+=c.bandH+g}
+ const mc=Math.max(1,c.midCols),mr=Math.max(1,c.midRows),mw=(iw-(mc-1)*g)/mc,mh=(hMid-(mr-1)*g)/mr;
+ for(let r=0;r<mr;r++)for(let k=0;k<mc;k++)cell('m'+(r*mc+k),x0+k*(mw+g),y+r*(mh+g),mw,mh);
+ y+=hMid+g;
+ if(hB)row('b',c.botN,y,true);
+ return{items,safe:{x:x0,y:y0,w:iw,h:ih}}}
+function coverIds(){const c=ensureCover(),a=[];for(let i=0;i<c.topN;i++)a.push(['t'+i,'Topo '+(i+1)]);for(let i=0;i<Math.max(1,c.midCols)*Math.max(1,c.midRows);i++)a.push(['m'+i,'Meio '+(i+1)]);for(let i=0;i<c.botN;i++)a.push(['b'+i,'Base '+(i+1)]);return a}
+function coverPanel(){const c=ensureCover(),ids=coverIds();if(!ids.some(x=>x[0]===cvSel))cvSel=ids[0][0];const d=c.cells[cvSel]||{};
+ const n=(k,l,mn,mx,st)=>`<div class="f t"><label>${l}</label><input type="number" data-cv="${k}" min="${mn}" max="${mx}" step="${st||1}" value="${c[k]}"></div>`,
+  col=(k,l)=>`<div class="f t"><label>${l}</label><input type="color" data-cv="${k}" value="${c[k]}"></div>`,tx=(k,l)=>`<div class="f t"><label>${l}</label><input type="text" data-cv="${k}" value="${esc(c[k])}"></div>`;
+ return`<details class="grp" open><summary>Capa — anúncio</summary><div>
+ <div class="f t"><label>Editar</label><select id="cvSel">${ids.map(([k,l])=>`<option value="${k}"${k===cvSel?' selected':''}>${l}</option>`).join('')}</select></div>
+ <div class="f t"><label>Texto</label><input type="text" data-cc="text" placeholder="${esc(c.adText)}" value="${esc(d.text!=null?d.text:'')}"></div>
+ <div class="f t"><label>Cor do fundo</label><input type="color" data-cc="bg" value="${d.bg||c.adBg}"></div>
+ <div class="f t"><label>Cor do texto</label><input type="color" data-cc="fg" value="${d.fg||c.adFg}"></div>
+ <div class="f t"><label>Logo</label><span><button class="sm" id="cvCellLogo">Enviar</button> <button class="sm" id="cvCellLogoX">remover</button></span></div>
+ ${cvSel[0]!=='m'?`<div class="f t"><label>Categoria</label><input type="text" data-cc="cat" placeholder="${esc(c.catText)}" value="${esc(d.cat!=null?d.cat:'')}"></div>
+ <div class="f t"><label>Faixa categoria</label><input type="color" data-cc="catBg" value="${d.catBg||c.catBg}"></div>
+ <div class="f t"><label>Texto categoria</label><input type="color" data-cc="catFg" value="${d.catFg||c.catFg}"></div>`:''}
+ <button class="sm" id="cvCellR">Restaurar padrão deste</button></div></details>
+ <details class="grp"><summary>Capa — geral</summary><div>${col('bg','Fundo da capa')}
+ ${n('topN','Quadrados em cima',0,8)}${n('botN','Quadrados embaixo',0,8)}${n('midCols','Meio: colunas',1,4)}${n('midRows','Meio: linhas',1,3)}
+ ${n('cellMaxH','Altura máx. quadrado mm',15,80)}${n('catH','Altura categoria mm',3,14,.5)}${n('logoPct','Logo: % do espaço',15,70)}
+ ${n('gap','Espaçamento mm',1,10,.5)}${n('rad','Cantos mm',0,10,.5)}${n('mT','Margem topo mm',3,30,.5)}${n('mB','Margem base mm',3,30,.5)}${n('mL','Margem esquerda mm',3,30,.5)}${n('mR','Margem direita mm',3,30,.5)}
+ ${tx('adText','Texto padrão dos anúncios')}${col('adBg','Fundo dos anúncios')}${col('adFg','Texto dos anúncios')}
+ ${tx('catText','Texto padrão categoria')}${col('catBg','Faixa categoria')}${col('catFg','Texto categoria')}${col('logoBg','Fundo da logo')}
+ <div class="f t"><label>Logomarca</label><span><button class="sm" id="cvLogo">Trocar</button> <button class="sm" id="cvLogoR">padrão</button></span></div></div></details>
+ <details class="grp"><summary>Capa — faixa central</summary><div><div class="f t"><label>Mostrar faixa</label><input type="checkbox" data-cv="bandOn" ${c.bandOn?'checked':''}></div>
+ ${tx('bandText','Texto')}${n('bandSize','Tamanho do texto pt',6,60)}${n('bandH','Altura mm',5,40,.5)}${col('bandBg','Cor da faixa')}${col('bandFg','Cor do texto')}</div></details>`}
 
 /* ============ SVG ============ */
 let cpn=0;const urlCache=new Map();
@@ -807,9 +864,7 @@ $('#stage').addEventListener('pointerdown',ev=>{
  const sv=$('#pv');if(!sv)return;const t=ev.target;
  if(t.dataset.extra&&getPg(cur).fixed)return;
  if(t.dataset.img){selImg=t.dataset.img;selCard=selExtra=null;dirty()}
- else if(t.dataset.extra){selExtra=t.dataset.extra;selCard=null;selImg=null;const pg=getPg(cur),e=pg.extras.find(x=>x.id===selExtra),ctm=sv.getScreenCTM(),sx=ev.clientX,sy=ev.clientY,ox=e.x,oy=e.y;
-  const mv=m=>{e.x=r2(ox+(m.clientX-sx)/ctm.a);e.y=r2(oy+(m.clientY-sy)/ctm.d);clampExtra(e);dirty(true)};
-  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};addEventListener('pointermove',mv);addEventListener('pointerup',up);dirty()}
+ else if(t.dataset.extra){selExtra=t.dataset.extra;selCard=null;selImg=null;dirty()}
  else if(t.dataset.slot!==undefined){selCard=+t.dataset.slot;selExtra=selImg=null;dirty()}
  else{selCard=null;selExtra=null;selImg=null;dirty()}});
 function clampExtra(e){if(!cur.startsWith('miolo:')||!S.layout)return;const sb=safeBox(S.layout,S.book);
@@ -886,6 +941,7 @@ var buildInsp=function(){const el=$('#insp');let h='';
   h=`<details class="grp" open><summary>Item extra</summary><div>${n('x','X mm')}${n('y','Y mm')}${n('w','Largura')}${n('h','Altura')}
   ${e.type==='text'?`<div class="f t"><label>Texto</label><input type="text" data-e="text" value="${esc(e.text)}"></div>${n('size','Fonte pt')}<div class="f t"><label>Cor</label><input type="color" data-e="color" value="${e.color}"></div><div class="f t"><label>Alinh.</label><select data-e="align"><option value="l">Esq</option><option value="c">Centro</option><option value="r">Dir</option></select></div>`:''}
   <button class="sm" id="eDel">Excluir</button></div></details>`}}
+ if(cur==='capa')h=coverPanel()+h;
  h+=`<details class="grp"><summary>Página: ${esc(seq().find(s=>s.key===cur)?.name||'')}</summary><div>
   <div class="f t"><label>Cor de fundo</label><span><input type="color" id="pBg" value="${pageBgOf(cur)}"> <button class="sm" id="pBgR">padrão</button> <button class="sm" id="pBgAll">todas</button></span></div>
   <div><div class="hint" style="margin:0 0 4px">Paleta CMYK (clique para escolher a cor da página):</div>${FAMS.map(f=>`<div style="display:flex;gap:4px;margin-bottom:3px;align-items:center"><span style="width:58px;font-size:11px;color:var(--mut)">${f.n}</span>${f.vs.map(x=>`<button data-sw="${x.hex}" title="C${x.v[0]} M${x.v[1]} Y${x.v[2]} K${x.v[3]}" style="width:26px;height:22px;padding:0;border-radius:6px;background:${x.hex}"></button>`).join('')}</div>`).join('')}</div>
@@ -897,14 +953,22 @@ var buildInsp=function(){const el=$('#insp');let h='';
  el.innerHTML=h;const pgm=$('#pArtM');if(pgm)pgm.value=getPg(cur).artMode||'bleed';
  el.querySelectorAll('[data-e]').forEach(i=>{const e=getPg(cur).extras.find(x=>x.id===selExtra);if(i.tagName==='SELECT')i.value=e.align})}
 $('#insp').addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.cv){const c=ensureCover(),k=t.dataset.cv;if(t.type==='checkbox')c[k]=t.checked;else if(t.type==='number'){const v=parseFloat(t.value);if(v!==v)return;c[k]=Math.min(+t.max,Math.max(+t.min,v))}else c[k]=t.value;if(k==='bg')delete getPg('capa').bg;dirty(true);return}
+ if(t.dataset.cc){const c=ensureCover(),d=c.cells[cvSel]||(c.cells[cvSel]={});d[t.dataset.cc]=t.value;dirty(true);return}
  if(t.id==='iBg'||t.id==='iBar'||t.id==='iTx'){const cd=S.cards[selCard]||(S.cards[selCard]={});if(t.id==='iBg')cd.bg=t.value;if(t.id==='iBar')cd.barBg=t.value;if(t.id==='iTx')cd.barText=t.value;dirty(true)}
  else if(t.dataset.m){const m=getPg(cur).imgs.find(x=>x.id===selImg);m[t.dataset.m]=t.value;dirty(true)}
  else if(t.id==='pBg'){getPg(cur).bg=t.value;dirty(true)}
  else if(t.dataset.c){(S.cards[selCard]||(S.cards[selCard]={}))[t.dataset.c]=t.value;dirty(true)}
  else if(t.dataset.e){const x=getPg(cur).extras.find(q=>q.id===selExtra);x[t.dataset.e]=t.type==='number'?parseFloat(t.value)||0:t.value;clampExtra(x);dirty(true)}});
-$('#insp').addEventListener('change',e=>{if(e.target.dataset.c==='cat'||e.target.dataset.c==='name'){if(sortCards())toast('Cards reordenados A–Z');dirty();return}
+$('#insp').addEventListener('change',e=>{if(e.target.id==='cvSel'){cvSel=e.target.value;dirty();return}if(e.target.dataset.cv){dirty();return}
+ if(e.target.dataset.c==='cat'||e.target.dataset.c==='name'){if(sortCards())toast('Cards reordenados A–Z');dirty();return}
  if(e.target.id==='pArtM'){getPg(cur).artMode=e.target.value;dirty()}});
 $('#insp').addEventListener('click',e=>{const id=e.target.id,pg=getPg(cur);
+ if(id==='cvCellLogo')return pickImage(im=>{const c=ensureCover(),d=c.cells[cvSel]||(c.cells[cvSel]={});Object.assign(d,{logo:im.src,lw:im.w,lh:im.h});dirty()});
+ if(id==='cvCellLogoX'){const d=ensureCover().cells[cvSel];if(d){delete d.logo}dirty();return}
+ if(id==='cvCellR'){delete ensureCover().cells[cvSel];dirty();return}
+ if(id==='cvLogo')return pickImage(im=>{Object.assign(ensureCover(),{logo:im.src,lw:im.w,lh:im.h,logoInit:true});dirty()});
+ if(id==='cvLogoR'){Object.assign(ensureCover(),{logo:'',logoInit:false});cvLogoP=0;ensureCover();return}
  if(id==='iBgR'){delete (S.cards[selCard]||{}).bg}else if(id==='iBarR'){delete (S.cards[selCard]||{}).barBg}
  else if(id==='iLogo'){const k=selCard;return pickImage(im=>{const cd=S.cards[k]||(S.cards[k]={});cd.logo=im.src;cd.lw=im.w;cd.lh=im.h;delete cd.logoUrl;dirty()})}
  else if(id==='iPage'){const cd=S.cards[selCard]||{};const d={name:cd.name||'Empresa',bg:cd.bg||S.layout.cardBg,wa:cd.wa||'',fb:cd.fb||'',ig:cd.ig||'',addr:cd.addr||'',logo:cd.logoUrl||''};

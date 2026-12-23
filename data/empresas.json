@@ -3,11 +3,12 @@
   "name": "Live Academia",
   "logo": "logos/live-academia.jpg",
   "pbg": "#2e3092",
-  "wa": "https://api.whatsapp.com/send?phone=5592994506144",
+  "wa": "",
   "ig": "https://www.instagram.com/liveacademiamanaus/",
   "fb": "https://web.facebook.com/liveacademiamanaus/",
   "site": "https://www.liveacademia.com.br/unidades/djalma-batista/",
-  "maps": "https://www.google.com/maps/place/Live+Academia+Djalma+Batista/@-3.1001722,-60.0238652,17z/data=!3m1!4b1!4m6!3m5!1s0x926c1b5a38f2cb83:0x65b562b2b20cd032!8m2!3d-3.1001722!4d-60.0238652!16s%2Fg%2F11h2k2yr19?entry=ttu"
+  "maps": "https://www.google.com/maps/place/Live+Academia+Djalma+Batista/@-3.1001722,-60.0238652,17z/data=!3m1!4b1!4m6!3m5!1s0x926c1b5a38f2cb83:0x65b562b2b20cd032!8m2!3d-3.1001722!4d-60.0238652!16s%2Fg%2F11h2k2yr19?entry=ttu",
+  "obs": "O WhatsApp antigo (92 99450-6144) não existe no WhatsApp; precisa de um número válido."
  },
  "002": {
   "name": "Academia Spazio",
@@ -1393,13 +1394,14 @@
   "maps": "https://www.google.com/maps/search/?api=1&query=Rua+Pajurá,+103+-+Vila+Buriti,+Distrito+Industrial,+Manaus+-+AM",
   "addr": "Rua Pajurá, 103 - Vila Buriti, Distrito Industrial, Manaus - AM",
   "email": "",
-  "cat": "Combustíveis"
+  "cat": "Combustíveis",
+  "obs": "Número do site da Atem abre no WhatsApp como \"Posh Cash\" (conta comercial) — confirmar se é o contato certo."
  },
  "153": {
   "name": "Studio Vip Concept",
   "logo": "logos/studio-vip-concept.jpg",
   "pbg": "#3a281c",
-  "wa": "",
+  "wa": "https://api.whatsapp.com/send?phone=5592993559393",
   "ig": "https://www.instagram.com/studiovipam/",
   "fb": "https://www.facebook.com/studioapam/",
   "site": "https://www.studiovipconcept.com.br/",
@@ -1432,21 +1434,23 @@
   "maps": "https://www.google.com/maps/search/?api=1&query=R.+Carlos+Lecor,+1010+-+Parque+Dez+de+Novembro,+Manaus+-+AM",
   "addr": "R. Carlos Lecor, 1010 - Parque Dez de Novembro, Manaus - AM",
   "email": "",
-  "cat": "Café Regional"
+  "cat": "Café Regional",
+  "v": 2
  },
  "156": {
   "name": "Picanha Mania",
   "logo": "logos/picanha-mania.jpg",
   "pbg": "#e3001b",
-  "wa": "",
+  "wa": "https://api.whatsapp.com/send?phone=559284522400",
   "ig": "https://www.instagram.com/picanhamania/",
   "fb": "",
   "site": "",
-  "maps": "https://www.google.com/maps/search/?api=1&query=Av.+Constantino+Nery,+5103+-+Flores,+Manaus+-+AM",
-  "addr": "Av. Constantino Nery, 5103 - Flores, Manaus - AM",
+  "maps": "https://www.google.com/maps/search/?api=1&query=Avenida+Paris,+4+-+Planalto,+Manaus+-+AM+Picanha+Mania",
+  "addr": "Avenida Paris, 4 - Planalto, Manaus - AM",
   "email": "",
   "cat": "Churrascaria",
-  "v": 2
+  "v": 2,
+  "obs": "WhatsApp e endereço são da unidade Planalto (Av. Paris, 4). Confirmar se é a unidade que anuncia."
  },
  "157": {
   "name": "Peixaria do Leite - B. Suframa",
@@ -1459,7 +1463,8 @@
   "maps": "https://www.google.com/maps/search/?api=1&query=Centro+Cultural+Povos+da+Amazônia,+Manaus+-+AM+Peixaria+do+Leite+-+B.+Suframa",
   "addr": "Centro Cultural Povos da Amazônia, Manaus - AM",
   "email": "",
-  "cat": "Peixaria"
+  "cat": "Peixaria",
+  "obs": "Endereço só tem o nome do local (Centro Cultural Povos da Amazônia): falta rua e número."
  },
  "158": {
   "name": "Casa Ração PQ 10",

@@ -551,7 +551,7 @@ function layoutPage(key,o={}){
     const tx=cd.barText!=null?cd.barText:(cd.cat?cd.cat.toUpperCase():L.barText);
     if(tx&&!o.light){let sz=L.barFont;const mw=L.cardW+2*ov-2,w=textW(tx,sz);if(w>mw)sz*=mw/w;
      items.push({t:'text',text:tx,x:x+L.cardW/2,y:by+L.barH/2+.716*sz*25.4/72/2,size:sz,fill:bc.fg,align:'c'})}}
-   if(L.qrOn){const qx=x+L.cardW/2-L.qrW/2,qy=y+L.cardH+L.gapCardQr;items.push({t:'rect',x:qx,y:qy,w:L.qrW,h:L.qrH,fill:L.qrBg});if(cd.qid&&!o.light)items.push(...qrRects(QR_BASE+cd.qid,qx,qy,L.qrW,L.qrH))}
+   if(L.qrOn){const qx=x+L.cardW/2-L.qrW/2,qy=y+L.cardH+L.gapCardQr;items.push({t:'rect',x:qx,y:qy,w:L.qrW,h:L.qrH,fill:L.qrBg,href:cd.qid?QR_BASE+cd.qid:undefined});if(cd.qid&&!o.light)items.push(...qrRects(QR_BASE+cd.qid,qx,qy,L.qrW,L.qrH))}
   }
   // imagens com legenda ocupando exatamente a área de cards+QR removidos
   validImgs(pg,L).forEach(m=>{
@@ -889,9 +889,14 @@ function cSoon(){clearTimeout(CL.t);if(CL.on)CL.t=setTimeout(cPush,1500)}
 function cStat(){const el=$('#clChip');if(!el)return;const t=CL.at?new Date(CL.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
  if(!CL.cid){el.className='wa';el.textContent='☁ Sincronizar com Google Drive'}else if(!CL.on){el.className='wa';el.textContent='☁ Entrar com Google'}else if(CL.need){el.className='wa';el.textContent='☁ Reconectar Google — toque'}else if(CL.err){el.className='er';el.textContent='☁ Erro no Drive — toque'}else{el.className='ok';el.textContent='☁ Drive '+(CL.busy?'sincronizando…':'sincronizado '+t)}}
 async function cConnect(){try{await gAuth(true);cStat();toast('Conectado ao Google Drive');await cPull(true)}catch(e){toast('Não conectou: '+(e.message||e))}}
-function cDialog(){dlg('<h3>Sincronizar com o Google Drive</h3>'+(CL.cid?(CL.on?'<p style="font-size:13px">Conectado. Os dados ficam na pasta <b>Revista Petrolino</b> do seu Drive. Cada alteração é enviada sozinha e os outros aparelhos recebem em até 15 s.</p><button id="clNow">Sincronizar agora</button> <button id="clOut">Desligar neste aparelho</button>':'<p style="font-size:13px">Entre com a conta Google em que está o seu Drive. Faça o mesmo em cada aparelho.</p><button class="p" id="clIn">Entrar com Google</button>'):'<p style="font-size:13px">Falta o <b>ID do cliente Google</b>.</p><div class="f t"><label>ID do cliente (termina em .apps.googleusercontent.com)</label><input type="text" id="clCid"></div><button class="p" id="clSet">Salvar</button>'),()=>{
+async function cDiag(){const o=['Aparelho: '+CL.dev,'Empresas aqui: '+cnt(S),'Acesso Google: '+(CL.tok?'ok':'não')+(CL.need?' (precisa reconectar)':''),'Último erro: '+(CL.err||'nenhum')];
+ try{const m=await dMeta();if(m){const p=m.appProperties||{};o.push('Drive: '+new Date(+p.rev).toLocaleString('pt-BR')+' (aparelho '+p.dev+')')}else o.push('Drive: sem projeto')}catch(e){o.push('Drive: erro '+(e.message||e))}return o.join('\n')}
+async function cForce(){CL.busy=true;try{await dFiles(true);const m=await dMeta();if(!m){toast('Nada no Drive ainda');return}const t=await dGet('proj.json');await kput('snap:'+Date.now(),JSON.stringify(S));loadState(await unpack(t));const rv=+(m.appProperties||{}).rev||Date.now();S.savedAt=rv;BK.prev=JSON.stringify(S);setBase(rv);await kput('proj',BK.prev);CL.err='';CL.at=Date.now();dirty();toast('Baixado do Drive: '+cnt(S)+' empresas')}catch(e){CL.err=String(e.message||e);toast('Erro: '+CL.err)}finally{CL.busy=false;cStat()}}
+function cDialog(){dlg('<h3>Sincronizar com o Google Drive</h3>'+(CL.cid?(CL.on?'<p style="font-size:13px">Conectado. Os dados ficam na pasta <b>Revista Petrolino</b> do seu Drive. Cada alteração é enviada sozinha e os outros aparelhos recebem em até 15 s.</p><button id="clNow">Sincronizar agora</button> <button id="clForce">Baixar do Drive (substitui o daqui)</button> <button id="clOut">Desligar neste aparelho</button><pre id="clDbg" style="font-size:11px;white-space:pre-wrap;margin-top:10px">verificando…</pre>':'<p style="font-size:13px">Entre com a conta Google em que está o seu Drive. Faça o mesmo em cada aparelho.</p><button class="p" id="clIn">Entrar com Google</button>'):'<p style="font-size:13px">Falta o <b>ID do cliente Google</b>.</p><div class="f t"><label>ID do cliente (termina em .apps.googleusercontent.com)</label><input type="text" id="clCid"></div><button class="p" id="clSet">Salvar</button>'),()=>{
  const g=i=>document.getElementById(i);
  if(g('clNow'))g('clNow').onclick=async()=>{$('#dlg').close();await cPush();await cPull()};
+ if(g('clForce'))g('clForce').onclick=()=>{$('#dlg').close();cForce()};
+ if(g('clDbg'))cDiag().then(t=>{const e=g('clDbg');if(e)e.textContent=t});
  if(g('clOut'))g('clOut').onclick=()=>{CL.on=false;CL.tok=null;localStorage.rev_gon='0';$('#dlg').close();cStat()};
  if(g('clIn'))g('clIn').onclick=()=>{$('#dlg').close();cConnect()};
  if(g('clSet'))g('clSet').onclick=()=>{CL.cid=g('clCid').value.trim();localStorage.rev_gcid=CL.cid;$('#dlg').close();cStat();if(CL.cid)cDialog()}})}
@@ -941,7 +946,8 @@ async function buildCanoa(keys,label,normal=false,clean=false){
    pg.pushOperators(pushGraphicsState(),rectangle(x0*MM,Hpt-(M+B.h+b)*MM,(x1-x0)*MM,(B.h+2*b)*MM),clip(),endPath());
    for(const it of lay[idx]){
     if(it.t==='rect'){const c=col(it.fill);if(it.r)pg.drawSvgPath(rrPath(it.x,it.y,it.w,it.h,it.r,ox,M,MM),{x:0,y:Hpt,color:c,borderWidth:0});
-     else pg.drawRectangle({x:(ox+it.x)*MM,y:Hpt-(M+it.y+it.h)*MM,width:it.w*MM,height:it.h*MM,color:c})}
+     else pg.drawRectangle({x:(ox+it.x)*MM,y:Hpt-(M+it.y+it.h)*MM,width:it.w*MM,height:it.h*MM,color:c});
+     if(it.href){const X=(ox+it.x)*MM,Y=Hpt-(M+it.y+it.h)*MM,ref=doc.context.register(doc.context.obj({Type:'Annot',Subtype:'Link',Rect:[X,Y,X+it.w*MM,Y+it.h*MM],Border:[0,0,0],A:{Type:'Action',S:'URI',URI:PDFLib.PDFString.of(it.href)}})),an=pg.node.Annots();an?an.push(ref):pg.node.set(PDFLib.PDFName.of('Annots'),doc.context.obj([ref]))}}
     else if(it.t==='img'){pg.drawImage(await emb(it.src),{x:(ox+it.x)*MM,y:Hpt-(M+it.y+it.h)*MM,width:it.w*MM,height:it.h*MM})}
     else if(it.t==='photo'){const X0=(ox+it.x)*MM,Yt=Hpt-(M+it.y)*MM,Wd=it.w*MM,Hh=it.h*MM,R=it.r*MM,k=.5523,ah=(it.h-it.capH)*MM,
       sc=Math.max(it.w/it.lw,(it.h-it.capH)/it.lh)*MM,iw=it.lw*sc,ih=it.lh*sc;

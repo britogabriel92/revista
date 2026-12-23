@@ -681,9 +681,11 @@ function layoutPage(key,o={}){
    ls.forEach((l,i)=>items.push({t:'text',text:l,x:e.align==='l'?e.x:e.align==='r'?e.x+e.w:e.x+e.w/2,y:e.y+.8*sz*25.4/72+i*lh,size:sz,fill:e.color,align:e.align,id:e.id}))}
  });
 
- if(isM&&!o.light&&pg.fixed!=='voucher'){const nc=numCfg();if(nc.on){const n=seq().findIndex(s=>s.key===key)+1,foot=L&&L.footerOn&&!pg.fixed,fb=foot?(L.autoBar?autoBarColor(bg):L.footerBg):bg,sz=nc.size,fg=contrast(fb),
+ if(isM&&!o.light&&pg.fixed!=='voucher'){const nc=numCfg();if(nc.on){const n=seq().findIndex(s=>s.key===key)+1,foot=L&&L.footerOn&&!pg.fixed,sz=nc.size,
   y=foot?H-L.footerH/2+.716*sz*25.4/72/2:H-7,right=n%2===1,m=(L&&L.mRight)||10,ml=(L&&L.mLeft)||10;
-  items.push({t:'text',text:String(n),x:nc.pos==='c'?W/2:right?W-m:ml,y,size:sz,fill:fg,align:nc.pos==='c'?'c':right?'r':'l'})}}
+  const nx=nc.pos==='c'?W/2:right?W-m:ml,al=nc.pos==='c'?'c':right?'r':'l',ro=Math.max(.18,sz*.022);/* contorno preto + miolo branco, sempre */
+  for(let k=0;k<12;k++){const a=k*Math.PI/6;items.push({t:'text',text:String(n),x:nx+Math.cos(a)*ro,y:y+Math.sin(a)*ro,size:sz,fill:'#000000',align:al})}
+  items.push({t:'text',text:String(n),x:nx,y,size:sz,fill:'#ffffff',align:al})}}
  info.imgRects=imgRects;
  return{items,slots,info}}
 function numCfg(){if(!S.num)S.num={on:true,pos:'o',size:10};return S.num}
@@ -1142,7 +1144,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261223163845';
+const BUILD='20261223163934';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();

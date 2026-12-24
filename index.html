@@ -640,7 +640,7 @@ function layoutPage(key,o={}){
   for(let j=0;j<vis;j++){
    const c=j%L.cols,r=Math.floor(j/L.cols),x=x0+c*(L.cardW+gx),y=y0+r*(ch+gy),gi=idx0+j,cd=S.cards[gi]||{};
    slots.push({j,gi,x:x-ov,y,w:L.cardW+2*ov,h:ch});info.cells.push({x:x-ov,y,w:L.cardW+2*ov,h:ch});
-   items.push({t:'rect',x,y,w:L.cardW,h:L.cardH,fill:cd.bg||(!cd.cover&&cd.abg)||L.cardBg,r:[L.cardRadius,L.cardRadius,L.cardRadius,L.cardRadius]});
+   items.push({t:'rect',x,y,w:L.cardW,h:L.cardH,fill:cd.bg||(!cd.cover&&(cd.abgC?cmykHex(...cd.abgC):cd.abg))||L.cardBg,r:[L.cardRadius,L.cardRadius,L.cardRadius,L.cardRadius]});
    if(cd.logo&&!o.light){const cv=cd.cover,ax=cv?x:x+L.logoPad,ay=cv?y:y+L.logoPad,aw=cv?L.cardW:L.cardW-2*L.logoPad,ah=cv?L.cardH:L.cardH-(L.barOn?L.barH:0)-2*L.logoPad,s=Math.min(aw/cd.lw,ah/cd.lh),w=cd.lw*s,h=cd.lh*s;
     items.push({t:'img',src:cd.logo,x:ax+(aw-w)/2,y:ay+(ah-h)/2,w,h})}
    if(L.barOn){const cr=L.cardRadius,by=y+L.cardH-L.barH,bc=barCols(key,cd);
@@ -1116,10 +1116,11 @@ let raf=0,thumbT=0,saveT=0;
 /* cor de fundo automática: imagem que não preenche o card ganha o card pintado com a cor predominante da borda dela */
 let abgBusy=false;
 function edgeColor(src){return new Promise(res=>{const im=new Image();im.onload=()=>{try{const W=64,H=Math.max(8,Math.round(64*im.height/im.width)),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,W,H);const d=x.getImageData(0,0,W,H).data,bins=new Map();
- for(let py=0;py<H;py++)for(let px=0;px<W;px++){if(px>1&&px<W-2&&py>1&&py<H-2)continue;const o=(py*W+px)*4;if(d[o+3]<128)continue;const k=(d[o]>>4)<<8|(d[o+1]>>4)<<4|d[o+2]>>4,b=bins.get(k)||[0,0,0,0];b[0]++;b[1]+=d[o];b[2]+=d[o+1];b[3]+=d[o+2];bins.set(k,b)}
- let best=null;for(const b of bins.values())if(!best||b[0]>best[0])best=b;if(!best)return res('#ffffff');const h=v=>Math.round(v/best[0]).toString(16).padStart(2,'0'),col='#'+h(best[1])+h(best[2])+h(best[3]);
- res(/^#(f[4-9a-f]){3}$/i.test(col)?'#ffffff':col)}catch(e){res('#ffffff')}};im.onerror=()=>res('#ffffff');im.src=src})}
-async function autoBgScan(){if(abgBusy)return;abgBusy=true;let ch=false;try{for(const cd of Object.values(S.cards)){if(!cd||!cd.logo||cd.cover)continue;const k=cd.logo.length;if(cd.abgK===k)continue;cd.abg=await edgeColor(cd.logo);cd.abgK=k;ch=true}}finally{abgBusy=false}if(ch)dirty(true)}
+ /* amostra a borda já em CMYK: cor predominante = média CMYK do grupo mais frequente */
+ for(let py=0;py<H;py++)for(let px=0;px<W;px++){if(px>1&&px<W-2&&py>1&&py<H-2)continue;const o=(py*W+px)*4;if(d[o+3]<128)continue;const q=rgb2cmyk(d[o]/255,d[o+1]/255,d[o+2]/255),k=q.map(v=>Math.min(15,Math.floor(v*16))).reduce((a,v)=>a<<4|v,0),b=bins.get(k)||[0,0,0,0,0];b[0]++;for(let n=0;n<4;n++)b[n+1]+=q[n];bins.set(k,b)}
+ let best=null;for(const b of bins.values())if(!best||b[0]>best[0])best=b;if(!best)return res(null);const v=[1,2,3,4].map(n=>Math.round(best[n]/best[0]*100));
+ res(v[0]+v[1]+v[2]+v[3]<=12?null:v)}catch(e){res(null)}};im.onerror=()=>res(null);im.src=src})}
+async function autoBgScan(){if(abgBusy)return;abgBusy=true;let ch=false;try{for(const cd of Object.values(S.cards)){if(!cd||!cd.logo||cd.cover)continue;const k=cd.logo.length;if(cd.abgK===k+'c')continue;const v=await edgeColor(cd.logo);cd.abgC=v;cd.abg=v?cmykHex(...v):'#ffffff';cd.abgK=k+'c';ch=true}}finally{abgBusy=false}if(ch)dirty(true)}
 function dirty(light){if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(fixVouchers())light=false;renderPreview();autoBgScan();syncCtrls();if(!light){buildInsp();buildPresets();buildCtrlsMaybe()}
  clearTimeout(thumbT);thumbT=setTimeout(buildSeq,light?250:30);clearTimeout(saveT);saveT=setTimeout(persist,900)})}
 let ctrlsFor=null;function buildCtrlsMaybe(){const k=!!S.layout;if(ctrlsFor!==k||!$('#ctrls').children.length){ctrlsFor=k;buildCtrls()}}
@@ -1169,7 +1170,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261223215739';
+const BUILD='20261223220111';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();

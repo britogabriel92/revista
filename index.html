@@ -806,15 +806,27 @@ async function applyCapa(){try{const J=u=>fetch(u,{cache:'no-cache'}).then(r=>r.
 let cpn=0;const urlCache=new Map();
 function blobUrl(d){if(urlCache.has(d))return urlCache.get(d);const[h,b]=d.split(','),m=/:(.*?);/.exec(h)[1],s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
  const u2=URL.createObjectURL(new Blob([u],{type:m}));urlCache.set(d,u2);return u2}
+/* ===== plataforma em CMYK: tudo que aparece é a cor que o CMYK consegue imprimir (RGB→CMYK→RGB) ===== */
+const cmC=new Map();
+function rgb2cmyk(r,g,b){const k=1-Math.max(r,g,b);return k>=1?[0,0,0,1]:[(1-r-k)/(1-k),(1-g-k)/(1-k),(1-b-k)/(1-k),k]}
+function cmyk2rgb(c,m,y,k,o){const a=[c,m,y,k];for(let i=0;i<3;i++)o[i]=Math.round(255*a.reduce((p,x,j)=>p*(1-x*(1-INK[j][i]/255)),1))}
+function cmHex(h){if(typeof h!=='string'||!/^#[0-9a-f]{6}$/i.test(h))return h;const u=h.toUpperCase();if(CMYKMAP[u])return h;let v=cmC.get(u);if(!v){const[r,g,b]=hex2rgb(u),o=[0,0,0];cmyk2rgb(...rgb2cmyk(r,g,b),o);v='#'+o.map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();cmC.set(u,v)}return v}
+const cmImg=new Map(),cmBusy=new Set();let cmTm=0;
+function cmLoad(src){return new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src})}
+async function cmConv(src){const im=await cmLoad(src);if(!im)return src;const k=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k)),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0,w,h);
+ const d=x.getImageData(0,0,w,h),a=d.data,o=[0,0,0];for(let i=0;i<a.length;i+=4){const r=a[i]/255,g=a[i+1]/255,b=a[i+2]/255,K=1-Math.max(r,g,b);if(K>=1){cmyk2rgb(0,0,0,1,o)}else cmyk2rgb((1-r-K)/(1-K),(1-g-K)/(1-K),(1-b-K)/(1-K),K,o);a[i]=o[0];a[i+1]=o[1];a[i+2]=o[2]}
+ x.putImageData(d,0,0);return c.toDataURL('image/png')}
+function cmSrc(src){if(!src||/^data:image\/svg/.test(src))return src;const v=cmImg.get(src);if(v)return v;if(!cmBusy.has(src)){cmBusy.add(src);cmConv(src).then(u=>{cmImg.set(src,u);cmBusy.delete(src);clearTimeout(cmTm);cmTm=setTimeout(()=>{try{renderPreview()}catch(e){}},120)})}return src}
+async function cmPrep(items){for(const it of items)if((it.t==='img'||it.t==='photo')&&it.src&&!cmImg.has(it.src)&&!/^data:image\/svg/.test(it.src))cmImg.set(it.src,await cmConv(it.src))}
 function itemsSvg(items,asData){let s='';const f=n=>+n.toFixed(3);
  for(const it of items){
-  if(it.t==='rect')s+=it.r?`<path d="${rrPath(it.x,it.y,it.w,it.h,it.r)}" fill="${it.fill}"/>`:`<rect x="${f(it.x)}" y="${f(it.y)}" width="${f(it.w)}" height="${f(it.h)}" fill="${it.fill}"/>`;
-  else if(it.t==='img')s+=`<image href="${asData?it.src:blobUrl(it.src)}" x="${f(it.x)}" y="${f(it.y)}" width="${f(it.w)}" height="${f(it.h)}" preserveAspectRatio="none"/>`;
+  if(it.t==='rect')s+=it.r?`<path d="${rrPath(it.x,it.y,it.w,it.h,it.r)}" fill="${cmHex(it.fill)}"/>`:`<rect x="${f(it.x)}" y="${f(it.y)}" width="${f(it.w)}" height="${f(it.h)}" fill="${cmHex(it.fill)}"/>`;
+  else if(it.t==='img')s+=`<image href="${asData?cmSrc(it.src):blobUrl(cmSrc(it.src))}" x="${f(it.x)}" y="${f(it.y)}" width="${f(it.w)}" height="${f(it.h)}" preserveAspectRatio="none"/>`;
   else if(it.t==='photo'){const id='cp'+(++cpn),ah=it.h-it.capH,sc=Math.max(it.w/it.lw,ah/it.lh);
-   s+=`<clipPath id="${id}"><path d="${rrPath(it.x,it.y,it.w,it.h,[it.r,it.r,it.r,it.r])}"/></clipPath><g clip-path="url(#${id})"><svg x="${f(it.x)}" y="${f(it.y)}" width="${f(it.w)}" height="${f(ah)}" viewBox="0 0 ${f(it.w)} ${f(ah)}" overflow="hidden"><image href="${asData?it.src:blobUrl(it.src)}" x="${f((it.w-it.lw*sc)/2)}" y="${f((ah-it.lh*sc)/2)}" width="${f(it.lw*sc)}" height="${f(it.lh*sc)}" preserveAspectRatio="none"/></svg><rect x="${f(it.x)}" y="${f(it.y+ah)}" width="${f(it.w)}" height="${f(it.capH)}" fill="${it.capBg}"/>`;
-   const t0=it.y+ah+(it.capH-it.lines.length*it.lhm)/2;it.lines.forEach((l,i)=>{s+=`<text x="${f(it.x+it.w/2)}" y="${f(t0+i*it.lhm+it.lhm/2+.716*it.size*25.4/72/2)}" font-size="${f(it.size*25.4/72)}" font-family="Arial,Helvetica,sans-serif" font-weight="bold" fill="${it.fg}" text-anchor="middle">${esc(l)}</text>`});s+='</g>'}
-  else if(it.t==='text'&&it.rot!==undefined)s+=`<text x="${f(it.x)}" y="${f(it.y+.716*it.size*25.4/72/2)}" transform="rotate(${-it.rot} ${f(it.x)} ${f(it.y)})" font-size="${f(it.size*25.4/72)}" font-family="Arial,Helvetica,sans-serif" font-weight="bold" fill="${it.fill}" text-anchor="middle">${esc(it.text)}</text>`;
-  else if(it.t==='text')s+=`<text x="${f(it.x)}" y="${f(it.y)}" font-size="${f(it.size*25.4/72)}" font-family="Arial,Helvetica,sans-serif" font-weight="${it.b===false?'normal':'bold'}" fill="${it.fill}" text-anchor="${it.align==='l'?'start':it.align==='r'?'end':'middle'}">${esc(it.text)}</text>`}
+   s+=`<clipPath id="${id}"><path d="${rrPath(it.x,it.y,it.w,it.h,[it.r,it.r,it.r,it.r])}"/></clipPath><g clip-path="url(#${id})"><svg x="${f(it.x)}" y="${f(it.y)}" width="${f(it.w)}" height="${f(ah)}" viewBox="0 0 ${f(it.w)} ${f(ah)}" overflow="hidden"><image href="${asData?cmSrc(it.src):blobUrl(cmSrc(it.src))}" x="${f((it.w-it.lw*sc)/2)}" y="${f((ah-it.lh*sc)/2)}" width="${f(it.lw*sc)}" height="${f(it.lh*sc)}" preserveAspectRatio="none"/></svg><rect x="${f(it.x)}" y="${f(it.y+ah)}" width="${f(it.w)}" height="${f(it.capH)}" fill="${cmHex(it.capBg)}"/>`;
+   const t0=it.y+ah+(it.capH-it.lines.length*it.lhm)/2;it.lines.forEach((l,i)=>{s+=`<text x="${f(it.x+it.w/2)}" y="${f(t0+i*it.lhm+it.lhm/2+.716*it.size*25.4/72/2)}" font-size="${f(it.size*25.4/72)}" font-family="Arial,Helvetica,sans-serif" font-weight="bold" fill="${cmHex(it.fg)}" text-anchor="middle">${esc(l)}</text>`});s+='</g>'}
+  else if(it.t==='text'&&it.rot!==undefined)s+=`<text x="${f(it.x)}" y="${f(it.y+.716*it.size*25.4/72/2)}" transform="rotate(${-it.rot} ${f(it.x)} ${f(it.y)})" font-size="${f(it.size*25.4/72)}" font-family="Arial,Helvetica,sans-serif" font-weight="bold" fill="${cmHex(it.fill)}" text-anchor="middle">${esc(it.text)}</text>`;
+  else if(it.t==='text')s+=`<text x="${f(it.x)}" y="${f(it.y)}" font-size="${f(it.size*25.4/72)}" font-family="Arial,Helvetica,sans-serif" font-weight="${it.b===false?'normal':'bold'}" fill="${cmHex(it.fill)}" text-anchor="${it.align==='l'?'start':it.align==='r'?'end':'middle'}">${esc(it.text)}</text>`}
  return s}
 function thumbSvg(key){const B=S.book,{items}=layoutPage(key,{light:true});
  return`<svg viewBox="0 0 ${B.w} ${B.h}" xmlns="http://www.w3.org/2000/svg"><svg x="0" y="0" width="${B.w}" height="${B.h}" viewBox="0 0 ${B.w} ${B.h}" overflow="hidden">${itemsSvg(items)}</svg></svg>`}
@@ -1157,7 +1169,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261223174323';
+const BUILD='20261223215739';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
@@ -1267,6 +1279,13 @@ async function buildCanoa(keys,label,normal=false,clean=false){
  const{PDFDocument,StandardFonts,rgb,pushGraphicsState,popGraphicsState,rectangle,clip,endPath,moveTo,lineTo,appendBezierCurve,closePath}=PDFLib;
  const B=S.book,M=clean?0:B_marks(),b=clean?0:S.book.bleed,doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.HelveticaBold),fontR=await doc.embedFont(StandardFonts.Helvetica);
  const SW=(normal?1:2)*B.w+2*M,SH=B.h+2*M,imgs=new Map(),col=hx=>{const m=CMYKMAP[hx.toUpperCase()];if(m)return PDFLib.cmyk(m[0]/100,m[1]/100,m[2]/100,m[3]/100);const[r,g,b]=hex2rgb(hx),k=1-Math.max(r,g,b);return k>=1?PDFLib.cmyk(0,0,0,1):PDFLib.cmyk((1-r-k)/(1-k),(1-g-k)/(1-k),(1-b-k)/(1-k),k)};
+ const embC=async src=>{if(imgs.has(src))return imgs.get(src);const im=await cmLoad(src);if(!im){return null}const k=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k)),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0,w,h);
+  const a=x.getImageData(0,0,w,h).data,cm=new Uint8Array(w*h*4),al=new Uint8Array(w*h);let hasA=false;
+  for(let i=0,j=0,q=0;i<a.length;i+=4,j+=4,q++){const r=a[i]/255,g=a[i+1]/255,b=a[i+2]/255,K=1-Math.max(r,g,b);if(K>=1){cm[j+3]=255}else{cm[j]=Math.round((1-r-K)/(1-K)*255);cm[j+1]=Math.round((1-g-K)/(1-K)*255);cm[j+2]=Math.round((1-b-K)/(1-K)*255);cm[j+3]=Math.round(K*255)}al[q]=a[i+3];if(a[i+3]<255)hasA=true}
+  const ctx=doc.context,N=PDFLib.PDFName,base={Type:'XObject',Subtype:'Image',Width:w,Height:h,BitsPerComponent:8};let sm;
+  if(hasA)sm=ctx.register(ctx.flateStream(al,{...base,ColorSpace:'DeviceGray'}));
+  const ref=ctx.register(ctx.flateStream(cm,{...base,ColorSpace:'DeviceCMYK',...(sm?{SMask:sm}:{})}));imgs.set(src,ref);return ref};
+ let xon=0;const drawC=(pg,ref,x,y,w,h)=>{const nm=pg.node.newXObject('Cm'+(++xon),ref);pg.pushOperators(pushGraphicsState(),PDFLib.concatTransformationMatrix(w,0,0,h,x,y),PDFLib.drawObject(nm),popGraphicsState())};
  const emb=async src=>{if(!imgs.has(src)){const by=Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0));imgs.set(src,/image\/png/.test(src.slice(0,30))?await doc.embedPng(by):await doc.embedJpg(by))}return imgs.get(src)};
  const lay=keys.map(k=>k?layoutPage(k).items:[{t:'rect',x:-b,y:-b,w:B.w+2*b,h:B.h+2*b,fill:'#ffffff'}]);
  for(const [li,ri] of (normal?keys.map((_,i)=>[i,-1]):impose(keys.length))){
@@ -1278,14 +1297,14 @@ async function buildCanoa(keys,label,normal=false,clean=false){
     if(it.t==='rect'){const c=col(it.fill);if(it.r)pg.drawSvgPath(rrPath(it.x,it.y,it.w,it.h,it.r,ox,M,MM),{x:0,y:Hpt,color:c,borderWidth:0});
      else pg.drawRectangle({x:(ox+it.x)*MM,y:Hpt-(M+it.y+it.h)*MM,width:it.w*MM,height:it.h*MM,color:c});
      if(it.href){const X=(ox+it.x)*MM,Y=Hpt-(M+it.y+it.h)*MM,ref=doc.context.register(doc.context.obj({Type:'Annot',Subtype:'Link',Rect:[X,Y,X+it.w*MM,Y+it.h*MM],Border:[0,0,0],A:{Type:'Action',S:'URI',URI:PDFLib.PDFString.of(it.href)}})),an=pg.node.Annots();an?an.push(ref):pg.node.set(PDFLib.PDFName.of('Annots'),doc.context.obj([ref]))}}
-    else if(it.t==='img'){pg.drawImage(await emb(it.src),{x:(ox+it.x)*MM,y:Hpt-(M+it.y+it.h)*MM,width:it.w*MM,height:it.h*MM})}
+    else if(it.t==='img'){const rf=/^data:image\/svg/.test(it.src)?null:await embC(it.src);if(rf)drawC(pg,rf,(ox+it.x)*MM,Hpt-(M+it.y+it.h)*MM,it.w*MM,it.h*MM);else pg.drawImage(await emb(it.src),{x:(ox+it.x)*MM,y:Hpt-(M+it.y+it.h)*MM,width:it.w*MM,height:it.h*MM})}
     else if(it.t==='photo'){const X0=(ox+it.x)*MM,Yt=Hpt-(M+it.y)*MM,Wd=it.w*MM,Hh=it.h*MM,R=it.r*MM,k=.5523,ah=(it.h-it.capH)*MM,
       sc=Math.max(it.w/it.lw,(it.h-it.capH)/it.lh)*MM,iw=it.lw*sc,ih=it.lh*sc;
      pg.pushOperators(pushGraphicsState(),moveTo(X0+R,Yt),lineTo(X0+Wd-R,Yt),appendBezierCurve(X0+Wd-R+k*R,Yt,X0+Wd,Yt-R+k*R,X0+Wd,Yt-R),lineTo(X0+Wd,Yt-Hh+R),
       appendBezierCurve(X0+Wd,Yt-Hh+R-k*R,X0+Wd-R+k*R,Yt-Hh,X0+Wd-R,Yt-Hh),lineTo(X0+R,Yt-Hh),appendBezierCurve(X0+R-k*R,Yt-Hh,X0,Yt-Hh+R-k*R,X0,Yt-Hh+R),lineTo(X0,Yt-R),
       appendBezierCurve(X0,Yt-R+k*R,X0+R-k*R,Yt,X0+R,Yt),closePath(),clip(),endPath());
      pg.pushOperators(pushGraphicsState(),rectangle(X0,Yt-ah,Wd,ah),clip(),endPath());
-     pg.drawImage(await emb(it.src),{x:X0+(Wd-iw)/2,y:Yt-ah+(ah-ih)/2,width:iw,height:ih});pg.pushOperators(popGraphicsState());
+     {const rf=await embC(it.src);if(rf)drawC(pg,rf,X0+(Wd-iw)/2,Yt-ah+(ah-ih)/2,iw,ih);else pg.drawImage(await emb(it.src),{x:X0+(Wd-iw)/2,y:Yt-ah+(ah-ih)/2,width:iw,height:ih})}pg.pushOperators(popGraphicsState());
      pg.drawRectangle({x:X0,y:Yt-Hh,width:Wd,height:it.capH*MM,color:col(it.capBg)});
      const t0=it.capH-it.lines.length*it.lhm;it.lines.forEach((l,i)=>{const s=pdfText(l),w=font.widthOfTextAtSize(s,it.size);
       pg.drawText(s,{x:X0+Wd/2-w/2,y:Yt-Hh+(it.capH-(t0/2+i*it.lhm+it.lhm/2+.716*it.size*25.4/72/2))*MM,size:it.size,font,color:col(it.fg)})});
@@ -1330,7 +1349,7 @@ $('#bExp').onclick=()=>dlg(`<h3>Exportar PDF</h3><p class="hint">Todos com sangr
  $('#dlgBody').onclick=e=>{const x=e.target.dataset.x;if(x){$('#dlg').close();runExport(x)}}});
 
 /* ============ leitura 3D (flipbook HTML) ============ */
-async function pageJpeg(key,pxmm,q=.88){const B=S.book,{items}=layoutPage(key),W=B.w,H=B.h;
+async function pageJpeg(key,pxmm,q=.88){const B=S.book,{items}=layoutPage(key),W=B.w,H=B.h;await cmPrep(items);
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W*pxmm}" height="${H*pxmm}" viewBox="0 0 ${W} ${H}"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" overflow="hidden">${itemsSvg(items,true)}</svg></svg>`;
  const im=new Image();await new Promise((res,rej)=>{im.onload=res;im.onerror=rej;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
  const c=document.createElement('canvas');c.width=Math.round(W*pxmm);c.height=Math.round(H*pxmm);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}

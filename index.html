@@ -698,10 +698,10 @@ const COVER0={bg:'#0b1f5c',mT:8,mL:8,mR:8,mB:8,gap:3,rad:4,topN:5,botN:5,cellMax
 let cvLogoP=0,cvSel='t0';
 function ensureCover(){if(!S.cover)S.cover={};for(const k in COVER0)if(S.cover[k]===undefined)S.cover[k]=JSON.parse(JSON.stringify(COVER0[k]));
  if(S.cover.zv!==1){S.cover.zv=1;S.cover.logoZoom=90}
- if(S.cover.logoV!==2&&!cvLogoP){cvLogoP=1;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,1200/im.width);c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);
-  const d=x.getImageData(0,0,c.width,c.height).data;let x0=c.width,y0=c.height,x1=0,y1=0;for(let y=0;y<c.height;y++)for(let q=0;q<c.width;q++){const k=(y*c.width+q)*4;if(Math.abs(d[k]-38)+Math.abs(d[k+1]-17)+Math.abs(d[k+2]-11)>70){if(q<x0)x0=q;if(q>x1)x1=q;if(y<y0)y0=y;if(y>y1)y1=y}}
+ if(S.cover.logoV!==3&&!cvLogoP){cvLogoP=1;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,1200/im.width);c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);
+  const d=x.getImageData(0,0,c.width,c.height).data;let x0=c.width,y0=c.height,x1=0,y1=0;for(let y=0;y<c.height;y++)for(let q=0;q<c.width;q++){const k=(y*c.width+q)*4;if(d[k]+d[k+1]+d[k+2]>70){if(q<x0)x0=q;if(q>x1)x1=q;if(y<y0)y0=y;if(y>y1)y1=y}}
   const p=Math.round(.03*c.width);x0=Math.max(0,x0-p);y0=Math.max(0,y0-p);x1=Math.min(c.width,x1+p);y1=Math.min(c.height,y1+p);const o=document.createElement('canvas');o.width=x1-x0;o.height=y1-y0;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);
-  Object.assign(S.cover,{logo:o.toDataURL('image/jpeg',.93),lw:o.width,lh:o.height,logoV:2});dirty()};im.src='assets/logo-b2btech-gpt.png'}
+  Object.assign(S.cover,{logo:o.toDataURL('image/jpeg',.93),lw:o.width,lh:o.height,logoV:3});dirty()};im.src='assets/logo-b2btech-v2.png'}
  return S.cover}
 function fitText(items,t,x,y,w,h,fg,maxPt,pad=2){let sz=maxPt,lines=[];
  for(;sz>=4;sz-=.5){lines=wrapText(t,sz,w-2*pad);const lh=sz*25.4/72*1.15;if(lines.length&&lines.length*lh<=h-2*pad+.01&&lines.every(l=>textW(l,sz)<=w-2*pad))break}
@@ -1046,7 +1046,7 @@ $('#insp').addEventListener('click',e=>{const id=e.target.id,pg=getPg(cur);
  if(id==='cvCellLogo')return pickImage(im=>{const c=ensureCover(),d=c.cells[cvSel]||(c.cells[cvSel]={});Object.assign(d,{logo:im.src,lw:im.w,lh:im.h});dirty()});
  if(id==='cvCellLogoX'){const d=ensureCover().cells[cvSel];if(d){delete d.logo}dirty();return}
  if(id==='cvCellR'){delete ensureCover().cells[cvSel];dirty();return}
- if(id==='cvLogo')return pickImage(im=>{Object.assign(ensureCover(),{logo:im.src,lw:im.w,lh:im.h,logoV:2});dirty()});
+ if(id==='cvLogo')return pickImage(im=>{Object.assign(ensureCover(),{logo:im.src,lw:im.w,lh:im.h,logoV:3});dirty()});
  if(id==='cvLogoR'){Object.assign(ensureCover(),{logo:'',logoV:0});cvLogoP=0;ensureCover();return}
  if(id==='iBgR'){delete (S.cards[selCard]||{}).bg}else if(id==='iBarR'){delete (S.cards[selCard]||{}).barBg}
  else if(id==='iLogo'){const k=selCard;return pickImage(im=>{const cd=S.cards[k]||(S.cards[k]={});cd.logo=im.src;cd.lw=im.w;cd.lh=im.h;delete cd.logoUrl;dirty()})}
@@ -1170,7 +1170,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261224093647';
+const BUILD='20261224093702';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();

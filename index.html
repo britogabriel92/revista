@@ -476,7 +476,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 let tTimer; function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tTimer);tTimer=setTimeout(()=>t.classList.remove('on'),2200)}
 const hex2rgb=h=>{h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16)/255)};
 const _cv=document.createElement('canvas').getContext('2d');
-function textW(t,pt,bold=true){_cv.font=(bold?'bold ':'')+'1000px Arial';return _cv.measureText(t).width/1000*pt*25.4/72} // mm
+function textW(t,pt,bold=true){_cv.fontKerning='none';_cv.font=(bold?'bold ':'')+'1000px Arial';return _cv.measureText(t).width/1000*pt*25.4/72} // mm
 function pdfText(s){return [...String(s).normalize('NFC')].map(c=>c.charCodeAt(0)<=255||'ŠšŽžŒœŸ€•–—‘’“”…™'.includes(c)?c:'?').join('')}
 function rrPath(x,y,w,h,r,tx=0,ty=0,s=1){const[a,b,c,d]=r,k=.5523,f=v=>+v.toFixed(4),P=(px,py)=>f((tx+px)*s)+' '+f((ty+py)*s);
  return`M${P(x+a,y)}L${P(x+w-b,y)}C${P(x+w-b+b*k,y)} ${P(x+w,y+b-b*k)} ${P(x+w,y+b)}L${P(x+w,y+h-c)}C${P(x+w,y+h-c+c*k)} ${P(x+w-c+c*k,y+h)} ${P(x+w-c,y+h)}L${P(x+d,y+h)}C${P(x+d-d*k,y+h)} ${P(x,y+h-d+d*k)} ${P(x,y+h-d)}L${P(x,y+a)}C${P(x,y+a-a*k)} ${P(x+a-a*k,y)} ${P(x+a,y)}Z`}
@@ -827,7 +827,7 @@ function itemsSvg(items,asData){let s='';const f=n=>+n.toFixed(3);
    const t0=it.y+ah+(it.capH-it.lines.length*it.lhm)/2;it.lines.forEach((l,i)=>{s+=`<text x="${f(it.x+it.w/2)}" y="${f(t0+i*it.lhm+it.lhm/2+.716*it.size*25.4/72/2)}" font-size="${f(it.size*25.4/72)}" font-family="Arial,Helvetica,sans-serif" font-weight="bold" fill="${cmHex(it.fg)}" text-anchor="middle">${esc(l)}</text>`});s+='</g>'}
   else if(it.t==='text'&&it.rot!==undefined)s+=`<text x="${f(it.x)}" y="${f(it.y+.716*it.size*25.4/72/2)}" transform="rotate(${-it.rot} ${f(it.x)} ${f(it.y)})" font-size="${f(it.size*25.4/72)}" font-family="Arial,Helvetica,sans-serif" font-weight="bold" fill="${cmHex(it.fill)}" text-anchor="middle">${esc(it.text)}</text>`;
   else if(it.t==='text')s+=`<text x="${f(it.x)}" y="${f(it.y)}" font-size="${f(it.size*25.4/72)}" font-family="Arial,Helvetica,sans-serif" font-weight="${it.b===false?'normal':'bold'}" fill="${cmHex(it.fill)}" text-anchor="${it.align==='l'?'start':it.align==='r'?'end':'middle'}">${esc(it.text)}</text>`}
- return s}
+ return '<g style="font-kerning:none">'+s+'</g>'}
 function thumbSvg(key){const B=S.book,{items}=layoutPage(key,{light:true});
  return`<svg viewBox="0 0 ${B.w} ${B.h}" xmlns="http://www.w3.org/2000/svg"><svg x="0" y="0" width="${B.w}" height="${B.h}" viewBox="0 0 ${B.w} ${B.h}" overflow="hidden">${itemsSvg(items)}</svg></svg>`}
 
@@ -1170,7 +1170,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261223220111';
+const BUILD='20261223220244';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
@@ -1307,12 +1307,12 @@ async function buildCanoa(keys,label,normal=false,clean=false){
      pg.pushOperators(pushGraphicsState(),rectangle(X0,Yt-ah,Wd,ah),clip(),endPath());
      {const rf=await embC(it.src);if(rf)drawC(pg,rf,X0+(Wd-iw)/2,Yt-ah+(ah-ih)/2,iw,ih);else pg.drawImage(await emb(it.src),{x:X0+(Wd-iw)/2,y:Yt-ah+(ah-ih)/2,width:iw,height:ih})}pg.pushOperators(popGraphicsState());
      pg.drawRectangle({x:X0,y:Yt-Hh,width:Wd,height:it.capH*MM,color:col(it.capBg)});
-     const t0=it.capH-it.lines.length*it.lhm;it.lines.forEach((l,i)=>{const s=pdfText(l),w=font.widthOfTextAtSize(s,it.size);
+     const t0=it.capH-it.lines.length*it.lhm;it.lines.forEach((l,i)=>{const s=pdfText(l),w=textW(s,it.size,true)*MM;
       pg.drawText(s,{x:X0+Wd/2-w/2,y:Yt-Hh+(it.capH-(t0/2+i*it.lhm+it.lhm/2+.716*it.size*25.4/72/2))*MM,size:it.size,font,color:col(it.fg)})});
      pg.pushOperators(popGraphicsState())}
-    else if(it.t==='text'&&it.rot!==undefined){const s=pdfText(it.text),w=font.widthOfTextAtSize(s,it.size)/MM,th=it.rot*Math.PI/180,cp=.716*it.size*25.4/72/2,px=it.x-Math.cos(th)*w/2+Math.sin(th)*cp,py=it.y+Math.sin(th)*w/2+Math.cos(th)*cp;
+    else if(it.t==='text'&&it.rot!==undefined){const s=pdfText(it.text),w=textW(s,it.size,true),th=it.rot*Math.PI/180,cp=.716*it.size*25.4/72/2,px=it.x-Math.cos(th)*w/2+Math.sin(th)*cp,py=it.y+Math.sin(th)*w/2+Math.cos(th)*cp;
      pg.drawText(s,{x:(ox+px)*MM,y:Hpt-(M+py)*MM,size:it.size,font,color:col(it.fill),rotate:PDFLib.degrees(it.rot)})}
-    else if(it.t==='text'){const F=it.b===false?fontR:font,s=pdfText(it.text),w=F.widthOfTextAtSize(s,it.size);
+    else if(it.t==='text'){const F=it.b===false?fontR:font,s=pdfText(it.text),w=textW(s,it.size,it.b!==false)*MM;
      pg.drawText(s,{x:(ox+it.x)*MM-(it.align==='l'?0:it.align==='r'?w:w/2),y:Hpt-(M+it.y)*MM,size:it.size,font:F,color:col(it.fill)})}}
    pg.pushOperators(popGraphicsState())}
   if(clean)continue; // sem sangria e sem marcas

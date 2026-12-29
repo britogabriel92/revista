@@ -433,7 +433,7 @@ section.c>#tb{order:0}section.c>#warn{order:1}section.c>#stage{order:2}section.c
   <h1><span>REVISTA B2BTECH AMAZÔNIA</span> <small>200×273 mm</small></h1>
   <button id="bBook">Livro…</button>
   <button id="bOpen">Abrir</button><button id="bSave">Salvar projeto</button>
-  <button id="bAddImg">+ Imagem</button>
+  <button id="bModel" class="p">Modelos</button><button id="bAddImg">+ Imagem</button>
   <button id="bShelf">Revistas finalizadas</button><button id="bFinal" class="p">Finalizar edição</button>
   <button id="bPend">Pendências</button><button id="bFlip">Leitura 3D</button>
   <button id="bExp" class="p">Exportar PDF…</button>
@@ -454,10 +454,7 @@ section.c>#tb{order:0}section.c>#warn{order:1}section.c>#stage{order:2}section.c
    <div id="stage"></div>
   </section>
   <aside class="glass"><div class="pad">
-   <h3>Presets</h3><div id="presets"></div>
-   <div id="saveBox" style="display:flex;gap:6px;margin:6px 0 12px"><input type="text" id="pName" placeholder="Nome do preset"><button class="p" id="bSavePre">Salvar</button></div>
    <div id="insp"></div>
-   <div id="ctrls"></div>
   </div></aside>
  </main>
 </div>
@@ -491,12 +488,8 @@ const DEF5X3={autoFill:true,autoBg:true,autoBar:true,capFont:8,capMinH:5,cols:3,
  pageBg:'#26247B'};
 let S={book:{w:200,h:273,bleed:3,marks:10},layout:null,activePreset:null,mioloMin:1,
  pages:{capa:{},versoCapa:{},versoContra:{},contra:{},miolo:[{}]},cards:{}};
-let presets;try{presets=JSON.parse(localStorage.getItem('rev_presets3')||'null')}catch(e){}
-presets=presets||[{id:'p1',name:'MIOLO 5X3',cfg:{...DEF5X3}}];
 // migração: selo de letra padrão 13 mm / folga 2 mm (valores antigos 16 ou ausentes)
 const migTab=c=>{if(c){if(c.tabMaxH===undefined||c.tabMaxH===16)c.tabMaxH=13;if(c.tabGap===undefined)c.tabGap=2;if(c.tabOn===undefined)c.tabOn=true;if(c.sortOn===undefined)c.sortOn=true}return c};
-presets.forEach(p=>migTab(p.cfg));
-const savePresets=()=>{try{localStorage.setItem('rev_presets3',JSON.stringify(presets))}catch(e){toast('Sem armazenamento local: preset só nesta sessão')}};
 let cur='capa',loaded0=0, selCard=null, selExtra=null, selImg=null, zoom=1;
 const MIN_GAP=1;
 
@@ -509,7 +502,8 @@ function ensureMiolo(){while(S.pages.miolo.length<S.mioloMin)S.pages.miolo.push(
 
 /* ============ validação ============ */
 function safeBox(L,b){const H=b.h,W=b.w;return{x:L.mLeft,y:L.mTop,w:W-L.mLeft-L.mRight,h:H-(L.footerOn?L.footerH:0)-L.mBottom-L.mTop}}
-function cellH(L){return L.cardH+(L.qrOn?L.gapCardQr+L.qrH:0)}
+const QRPAD=1.5;
+function cellH(L){return L.cardH+(L.qrOn&&!L.qrIn?L.gapCardQr+L.qrH:0)}
 function validate(L){const e=[],B=S.book,ov=L.barOn?L.barOverhang:0,sb=safeBox(L,B);
  if(L.cols*L.cardW+(L.cols-1)*L.gapX+2*ov>sb.w+EPS)e.push('Largura excede margens de segurança');
  if(L.rows*cellH(L)+(L.rows-1)*L.gapY>sb.h+EPS)e.push('Altura excede margens de segurança');
@@ -520,26 +514,8 @@ function validate(L){const e=[],B=S.book,ov=L.barOn?L.barOverhang:0,sb=safeBox(L
  if(L.barH>L.cardH+EPS)e.push('Faixa maior que o card');
  if(L.cardW<8||L.cardH<Math.max(8,L.barOn?L.barH+4:0))e.push('Card pequeno demais');
  return e}
-function autoFit(L){ // só encolhe, quando cols/rows mudam
- const sb=safeBox(L,S.book),ov=L.barOn?L.barOverhang:0,min=2*ov+MIN_GAP;
- if(L.cols>1&&L.gapX>(sb.w-2*ov-L.cols*L.cardW)/(L.cols-1))L.gapX=Math.max(min,r2((sb.w-2*ov-L.cols*L.cardW)/(L.cols-1)));
- const mw=(sb.w-2*ov-(L.cols-1)*L.gapX)/L.cols;if(L.cardW>mw)L.cardW=Math.floor(mw*10)/10;
- const ex=L.qrOn?L.gapCardQr+L.qrH:0;
- if(L.rows>1&&L.gapY>(sb.h-L.rows*(L.cardH+ex))/(L.rows-1))L.gapY=Math.max(MIN_GAP,r2((sb.h-L.rows*(L.cardH+ex))/(L.rows-1)));
- const mh=(sb.h-(L.rows-1)*L.gapY)/L.rows-ex;if(L.cardH>mh)L.cardH=Math.max(5,Math.floor(mh*10)/10)}
-function fillFit(L){ // encaixa card ao máximo mantendo proporção
- const asp=L.cardH/L.cardW,sb=safeBox(L,S.book),ov=L.barOn?L.barOverhang:0,ex=L.qrOn?L.gapCardQr+L.qrH:0;
- let w=(sb.w-2*ov-(L.cols-1)*L.gapX)/L.cols,h=(sb.h-(L.rows-1)*L.gapY)/L.rows-ex;
- if(w*asp>h)w=h/asp;L.cardW=Math.floor(w*10)/10;L.cardH=Math.floor(L.cardW*asp*10)/10}
-const REFIT=new Set(['autoFill','cols','rows','mTop','mLeft','mRight','mBottom','footerH','footerOn','qrOn','qrH','gapCardQr','gapX','gapY','barOverhang','barOn']);
-function fillAll(L){const sb=safeBox(L,S.book),ov=L.barOn?L.barOverhang:0,ex=L.qrOn?L.gapCardQr+L.qrH:0,fl=v=>Math.floor(v*100+1e-6)/100;
+function fillAll(L){const sb=safeBox(L,S.book),ov=L.barOn?L.barOverhang:0,ex=L.qrOn&&!L.qrIn?L.gapCardQr+L.qrH:0,fl=v=>Math.floor(v*100+1e-6)/100;
  L.cardW=fl((sb.w-2*ov-(L.cols-1)*L.gapX)/L.cols);L.cardH=fl((sb.h-(L.rows-1)*L.gapY)/L.rows-ex)} // cards preenchem toda a área segura
-function apply(L,key,v){L[key]=v;if(L.autoFill&&REFIT.has(key))fillAll(L);else if(key==='cols'||key==='rows')autoFit(L)}
-function setCfg(key,v){const L=S.layout,snap={...L};apply(L,key,v);if(!validate(L).length)return;
- if(typeof v==='number'&&key!=='cols'&&key!=='rows'){let lo=snap[key],hi=v;
-  for(let i=0;i<26;i++){const m=(lo+hi)/2;Object.assign(L,snap);apply(L,key,m);if(validate(L).length)hi=m;else lo=m}
-  Object.assign(L,snap);apply(L,key,r2(lo));if(!validate(L).length){toast('Limite: margem de segurança / espaçamento mínimo');return}}
- Object.assign(L,snap);toast('Não cabe: limite de margem de segurança / tamanho mínimo')}
 /* ============ layout → lista de desenhos (mm) ============ */
 /* paleta CMYK: 8 famílias × 5 variações. Preview usa conversão aproximada; o PDF sai em CMYK exato */
 const CMYKMAP={};
@@ -561,7 +537,7 @@ function autoColor(i){const f=FAMS.find(x=>x.n===ORDER[i%8]);return f.vs[(Math.f
 // regra: página sem cards (vazia, texto, imagem) = branca; cor automática só com cards
 function pageBgOf(key){const pg=getPg(key);if(pg.bg)return pg.bg;
  if(key==='capa')return ensureCover().bg;
- if(key.startsWith('miolo:')&&S.layout){const per=S.layout.cols*S.layout.rows;if((pg.removed||0)>=per)return'#ffffff';return S.layout.autoBg?autoColor(+key.slice(6)):S.layout.pageBg}return'#ffffff'}
+ if(key.startsWith('miolo:')&&S.layout){const per=S.layout.cols*S.layout.rows;if((pg.removed||0)>=per)return'#ffffff';return S.layout.cBg||(S.layout.autoBg?autoColor(+key.slice(6)):S.layout.pageBg)}return'#ffffff'}
 const lum=hx=>{hx=hx.replace('#','');const[r,g,b]=[0,2,4].map(i=>parseInt(hx.substr(i,2),16));return(.299*r+.587*g+.114*b)/255};
 const contrast=hx=>lum(hx)>.6?'#000000':'#ffffff';
 function hsOf(hx){hx=hx.replace('#','');const[r,g,b]=[0,2,4].map(i=>parseInt(hx.substr(i,2),16)/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let hh=0;
@@ -569,9 +545,9 @@ function hsOf(hx){hx=hx.replace('#','');const[r,g,b]=[0,2,4].map(i=>parseInt(hx.
 function hslHex(hh,s,l){const f=n=>{const k=(n+hh/30)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))))};return'#'+[f(0),f(8),f(4)].map(v=>v.toString(16).padStart(2,'0')).join('')}
 // forte+clara / clara+forte: nunca tom parecido entre fundo e faixa
 function autoBarColor(bg){const[hh,s]=hsOf(bg);if(lum(bg)<.5){if(s>.2&&hh>=8&&hh<75)return'#8EE8FF';return'#FFF200'}return s<.2?'#1B2A6B':hslHex(hh,.75,.24)}
-function barCols(key,cd){const L=S.layout;let bg;
- if(cd&&cd.barBg)return{bg:cd.barBg,fg:contrast(cd.barBg)};
- if(L.autoBar){bg=autoBarColor(pageBgOf(key));return{bg,fg:contrast(bg)}}return{bg:L.barBg,fg:L.barColor}}
+function barCols(key,cd){const L=S.layout;
+ if(cd&&cd.barBg)return{bg:cd.barBg,fg:L.cTxt||contrast(cd.barBg)};
+ const bg=L.cBar||(L.autoBar?autoBarColor(pageBgOf(key)):L.barBg);return{bg,fg:L.cTxt||(L.cBar||L.autoBar?contrast(bg):L.barColor)}}
 function wrapText(t,pt,maxW){const out=[];for(const para of String(t||'').split('\n')){let cur='';for(const w of para.split(/\s+/).filter(Boolean)){const n=cur?cur+' '+w:w;if(cur&&textW(n,pt)>maxW){out.push(cur);cur=w}else cur=n}if(cur)out.push(cur)}return out}
 function gridGeom(L,B){const ov=L.barOn?L.barOverhang:0,sb=safeBox(L,B),ch=cellH(L);
  let gx=L.gapX,x0=sb.x+(sb.w-(L.cols*L.cardW+(L.cols-1)*L.gapX))/2;
@@ -641,14 +617,15 @@ function layoutPage(key,o={}){
    const c=j%L.cols,r=Math.floor(j/L.cols),x=x0+c*(L.cardW+gx),y=y0+r*(ch+gy),gi=idx0+j,cd=S.cards[gi]||{};
    slots.push({j,gi,x:x-ov,y,w:L.cardW+2*ov,h:ch});info.cells.push({x:x-ov,y,w:L.cardW+2*ov,h:ch});
    items.push({t:'rect',x,y,w:L.cardW,h:L.cardH,fill:cd.bg||(!cd.cover&&(cd.abgC?cmykHex(...cd.abgC):cd.abg))||L.cardBg,r:[L.cardRadius,L.cardRadius,L.cardRadius,L.cardRadius]});
-   if(cd.logo&&!o.light){const cv=cd.cover,ax=cv?x:x+L.logoPad,ay=cv?y:y+L.logoPad,aw=cv?L.cardW:L.cardW-2*L.logoPad,ah=cv?L.cardH:L.cardH-(L.barOn?L.barH:0)-2*L.logoPad,s=Math.min(aw/cd.lw,ah/cd.lh),w=cd.lw*s,h=cd.lh*s;
+   const qz=L.qrOn&&L.qrIn?L.qrH+2*QRPAD:0;
+   if(cd.logo&&!o.light){const cv=cd.cover,ax=cv?x:x+L.logoPad,ay=cv?y:y+L.logoPad,aw=cv?L.cardW:L.cardW-2*L.logoPad,ah=cv?L.cardH-qz:L.cardH-qz-(L.barOn?L.barH:0)-2*L.logoPad,s=Math.min(aw/cd.lw,ah/cd.lh),w=cd.lw*s,h=cd.lh*s;
     items.push({t:'img',src:cd.logo,x:ax+(aw-w)/2,y:ay+(ah-h)/2,w,h})}
-   if(L.barOn){const cr=L.cardRadius,by=y+L.cardH-L.barH,bc=barCols(key,cd);
-    items.push({t:'rect',x:x-ov,y:by,w:L.cardW+2*ov,h:L.barH,fill:bc.bg,r:[0,0,cr,cr]});
+   if(L.barOn){const cr=L.cardRadius,by=y+L.cardH-qz-L.barH,bc=barCols(key,cd);
+    items.push({t:'rect',x:x-ov,y:by,w:L.cardW+2*ov,h:L.barH,fill:bc.bg,r:qz?[0,0,0,0]:[0,0,cr,cr]});
     const tx=cd.barText!=null?cd.barText:(cd.cat?cd.cat.toUpperCase():L.barText);
     if(tx&&!o.light){let sz=L.barFont;const mw=L.cardW+2*ov-2,w=textW(tx,sz);if(w>mw)sz*=mw/w;
      items.push({t:'text',text:tx,x:x+L.cardW/2,y:by+L.barH/2+.716*sz*25.4/72/2,size:sz,fill:bc.fg,align:'c'})}}
-   if(L.qrOn){const qx=x+L.cardW/2-L.qrW/2,qy=y+L.cardH+L.gapCardQr;items.push({t:'rect',x:qx,y:qy,w:L.qrW,h:L.qrH,fill:L.qrBg,href:cd.qid?QR_BASE+cd.qid:undefined});if(cd.qid&&!o.light)items.push(...qrRects(QR_BASE+cd.qid,qx,qy,L.qrW,L.qrH))}
+   if(L.qrOn){const qx=x+L.cardW/2-L.qrW/2,qy=L.qrIn?y+L.cardH-L.qrH-QRPAD:y+L.cardH+L.gapCardQr;items.push({t:'rect',x:qx,y:qy,w:L.qrW,h:L.qrH,fill:L.qrBg,href:cd.qid?QR_BASE+cd.qid:undefined});if(cd.qid&&!o.light)items.push(...qrRects(QR_BASE+cd.qid,qx,qy,L.qrW,L.qrH))}
   }
   // imagens com legenda ocupando exatamente a área de cards+QR removidos
   validImgs(pg,L).forEach(m=>{
@@ -660,7 +637,7 @@ function layoutPage(key,o={}){
    const capBg=m.capBg||'#ffffff';
    items.push({t:'photo',id:m.id,x,y,w,h,r:cr,src:m.src,lw:m.lw,lh:m.lh,capH,capBg,fg:contrast(capBg),lines,size:sz,lhm})});
   tabItems(key,L,B,pg,items);
-  if(L.footerOn&&!pg.fixed){const fbg=L.autoBar?fa:L.footerBg,ffg=L.autoBar?contrast(fa):L.footerColor;
+  if(L.footerOn&&!pg.fixed){const fbg=L.cFoot||(L.autoBar?fa:L.footerBg),ffg=L.cTxt||(L.cFoot||L.autoBar?contrast(fbg):L.footerColor);
    items.push({t:'rect',x:-b,y:H-L.footerH,w:W+2*b,h:L.footerH+b,fill:fbg});
    if(L.footerText&&!o.light){const fy=H-L.footerH/2+.716*L.footerFont*25.4/72/2;
     if(L.footerText==='MANAUS'){/* slogan: palavras em vermelho com contorno branco; resto contrasta com a barra */
@@ -741,15 +718,15 @@ function coverPanel(){const c=ensureCover(),ids=coverIds();if(!ids.some(x=>x[0]=
  <div class="f t"><label>Faixa categoria</label><input type="color" data-cc="catBg" value="${d.catBg||c.catBg}"></div>
  <div class="f t"><label>Texto categoria</label><input type="color" data-cc="catFg" value="${d.catFg||c.catFg}"></div>`:''}
  <button class="sm" id="cvCellR">Restaurar padrão deste</button></div></details>
- <details class="grp"><summary>Capa — geral</summary><div>${col('bg','Fundo da capa')}
+ <details class="grp"><summary>Capa — geral</summary><div>
  ${n('topN','Quadrados em cima',0,8)}${n('botN','Quadrados embaixo',0,8)}${n('midCols','Meio: colunas',1,4)}${n('midRows','Meio: linhas',1,3)}
  ${n('cellMaxH','Altura máx. quadrado mm',15,80)}${n('catH','Altura categoria mm',3,14,.5)}${n('logoZoom','Logo: tamanho da imagem % (só a logo)',20,100)}${n('logoPct','Retângulo marrom: altura %',15,70)}
  ${n('gap','Espaçamento mm',1,10,.5)}${n('rad','Cantos mm',0,10,.5)}${n('mT','Margem topo mm',3,30,.5)}${n('mB','Margem base mm',3,30,.5)}${n('mL','Margem esquerda mm',3,30,.5)}${n('mR','Margem direita mm',3,30,.5)}
  ${tx('adText','Texto padrão dos anúncios')}${col('adBg','Fundo dos anúncios')}${col('adFg','Texto dos anúncios')}
- ${tx('catText','Texto padrão categoria')}${col('catBg','Faixa categoria')}${col('catFg','Texto categoria')}${col('logoBg','Fundo da logo')}
+ ${tx('catText','Texto padrão categoria')}
  <div class="f t"><label>Logomarca</label><span><button class="sm" id="cvLogo">Trocar</button> <button class="sm" id="cvLogoR">padrão</button></span></div></div></details>
  <details class="grp"><summary>Capa — faixa central</summary><div><div class="f t"><label>Mostrar faixa</label><input type="checkbox" data-cv="bandOn" ${c.bandOn?'checked':''}></div>
- ${tx('bandText','Texto')}${n('bandSize','Tamanho do texto pt',6,60)}${n('bandH','Altura mm',5,40,.5)}${col('bandBg','Cor da faixa')}${col('bandFg','Cor do texto')}</div></details>`}
+ ${tx('bandText','Texto')}${n('bandSize','Tamanho do texto pt',6,60)}${n('bandH','Altura mm',5,40,.5)}</div></details>`}
 
 
 /* ============ voucher (folha central destacável) ============ */
@@ -956,43 +933,13 @@ function loadImage(file,maxPx=1800){return new Promise((res,rej)=>{const fr=new 
 function pickImage(cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{if(i.files[0])cb(await loadImage(i.files[0]))};i.click()}
 
 /* ============ painel direito ============ */
-const GROUPS=[
- ['Grade',[['autoFill','Preencher folha (auto)','bool'],['cols','Colunas',1,8,1],['rows','Linhas',1,10,1]]],
- ['Card',[['cardW','Largura mm',10,120,.5],['cardH','Altura mm',8,120,.5],['cardRadius','Raio mm',0,10,.5],['logoPad','Folga logo mm',0,10,.5],['cardBg','Cor do card','color']]],
- ['Faixa do card',[['barOn','Faixa ativa','bool'],['autoBar','Cor automática (contraste)','bool'],['barH','Altura mm',2,15,.5],['barOverhang','Sobra lateral mm (0 = dentro do card)',0,6,.5],['barBg','Cor da faixa','color'],['barColor','Cor do texto','color'],['barFont','Fonte pt',3,16,.5],['barText','Texto padrão','text']]],
- ['QR Code (área)',[['qrOn','Área do QR','bool'],['qrW','Largura mm',4,40,.5],['qrH','Altura mm',4,40,.5],['gapCardQr','Card ↔ QR mm',1,15,.5],['qrBg','Cor da área','color']]],
- ['Espaçamento',[['gapX','Horizontal mm',1,60,.5],['gapY','Vertical mm',1,60,.5],['hAlign','Alinh. horiz.','sel',[['center','Centralizado'],['spread','Distribuir']]],['vAlign','Alinh. vert.','sel',[['top','Topo'],['center','Centro'],['spread','Distribuir']]]]],
- ['Margens de segurança',[['_lock','','lock'],['mTop','Topo mm',0,40,.5],['mLeft','Esquerda mm',0,40,.5],['mRight','Direita mm',0,40,.5],['mBottom','Acima rodapé mm',0,40,.5]]],
-['Ordem e selo (índice lateral)',[['sortOn','Ordenar A–Z (segmento, empresa)','bool'],['tabOn','Selo A, B, C… automático','bool'],['tabGap','Folga até os cards mm',0,10,.5],['tabMaxH','Altura máx. do bloco mm',6,30,.5]]],
- ['Rodapé',[['footerOn','Rodapé ativo','bool'],['footerH','Altura mm',3,40,.5],['footerBg','Cor','color'],['footerText','Texto','text'],['footerColor','Cor texto','color'],['footerFont','Fonte pt',6,40,.5]]],
- ['Legenda das imagens',[['capFont','Fonte pt',5,14,.5],['capMinH','Altura mínima mm',3,12,.5]]],
- ['Fundo',[['autoBg','Cor automática por página','bool'],['pageBg','Cor fixa (se auto off)','color']]]];
-function buildCtrls(){const c=$('#ctrls');
- if(!S.layout){c.innerHTML='<p class="hint">Miolo em branco. Clique num preset para aplicar o layout.</p>';return}
- let h='<button class="sm" id="bFill" style="margin-bottom:8px">Encaixar cards no máximo</button>';
- GROUPS.forEach(([t,fs],gi)=>{h+=`<details class="grp" ${gi<2?'open':''}><summary>${t}</summary><div>`;
-  fs.forEach(([k,l,a,b,c,d])=>{
-   if(a==='lock')h+=`<div class="f t"><button class="sm" id="bLock" style="grid-column:1/-1"></button></div>`;
-   else if(a==='color')h+=`<div class="f t"><label>${l}</label><input type="color" data-k="${k}"></div>`;
-   else if(a==='bool')h+=`<div class="f t"><label>${l}</label><input type="checkbox" data-k="${k}"></div>`;
-   else if(a==='text')h+=`<div class="f t"><label>${l}</label><input type="text" data-k="${k}"></div>`;
-   else if(a==='sel')h+=`<div class="f t"><label>${l}</label><select data-k="${k}">${b.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select></div>`;
-   else h+=`<div class="f"><label>${l}</label><input type="range" data-k="${k}" min="${a}" max="${b}" step="${c}"><input type="number" data-k="${k}" min="${a}" max="${b}" step="${c}"></div>`});
-  h+='</div></details>'});
- c.innerHTML=h;syncCtrls()}
-let marginLocked=true;
-const MKEYS=['mTop','mLeft','mRight','mBottom'];
-function syncCtrls(){if(!S.layout)return;document.querySelectorAll('#ctrls [data-k]').forEach(i=>{const k=i.dataset.k,v=S.layout[k];if(i.type==='checkbox')i.checked=v;else if(document.activeElement!==i)i.value=v;
-  i.disabled=(MKEYS.includes(k)&&marginLocked)||((k==='cardW'||k==='cardH')&&S.layout.autoFill)||(['barBg','barColor','footerBg','footerColor'].includes(k)&&S.layout.autoBar)});
- const b=$('#bLock');if(b)b.textContent=marginLocked?'🔒 Margens travadas — clique para destravar':'🔓 Margens livres — clique para travar'}
-$('#ctrls').addEventListener('input',e=>{const i=e.target,k=i.dataset.k;if(!k||!S.layout)return;
- let v=i.type==='checkbox'?i.checked:(i.type==='range'||i.type==='number')?parseFloat(i.value):i.value;if(v!==v)return;
- if(MKEYS.includes(k)){showSafe=true;$('#gSafe').checked=true}
- setCfg(k,v);syncCtrls();dirty()});
-$('#ctrls').addEventListener('click',e=>{if(e.target.id==='bFill'){fillAll(S.layout);syncCtrls();dirty()}
- if(e.target.id==='bLock'){marginLocked=!marginLocked;if(!marginLocked){showSafe=true;$('#gSafe').checked=true}syncCtrls();dirty(true)}});
-
 /* inspetor do card/extra */
+function mioloPanel(){const L=S.layout,bc=barCols(cur,{}),bg=pageBgOf(cur),ft=L.cFoot||(L.autoBar?autoBarColor(bg):L.footerBg),rm=getPg(cur).removed||0;
+ const f=(k,l,v)=>`<div class="f t"><label>${l}</label><input type="color" data-mc="${k}" value="${v.toLowerCase()}"></div>`;
+ return`<details class="grp" open><summary>Cores do miolo</summary><div>${f('cBg','Fundo da página',L.cBg||bg)}${f('cBar','Faixa das categorias',bc.bg)}${f('cFoot','Rodapé',ft)}${f('cTxt','Texto das faixas',L.cTxt||bc.fg)}
+ <button class="sm" id="mcAuto">Voltar às cores automáticas</button><div class="f t"><label>Cards removidos</label><span>${rm} <button class="sm" id="cDel">Excluir último</button> <button class="sm" id="cRest">Restaurar</button></span></div></div></details>`}
+function coverColors(){const c=ensureCover(),f=(k,l)=>`<div class="f t"><label>${l}</label><input type="color" data-cv="${k}" value="${String(c[k]||'#ffffff').toLowerCase()}"></div>`;
+ return`<details class="grp" open><summary>Cores da capa</summary><div>${f('bg','Fundo da página')}${f('logoBg','Fundo da logo')}${f('catBg','Faixa das categorias')}${f('catFg','Texto das categorias')}${f('bandBg','Faixa central')}${f('bandFg','Texto da faixa central')}</div></details>`}
 var buildInsp=function(){const el=$('#insp');let h='';
  if(selCard!==null&&S.layout){const cd=S.cards[selCard]||{};
   h=`<details class="grp" open><summary>Card #${selCard+1}</summary><div>
@@ -1018,8 +965,9 @@ var buildInsp=function(){const el=$('#insp');let h='';
   h=`<details class="grp" open><summary>Item extra</summary><div>${n('x','X mm')}${n('y','Y mm')}${n('w','Largura')}${n('h','Altura')}
   ${e.type==='text'?`<div class="f t"><label>Texto</label><input type="text" data-e="text" value="${esc(e.text)}"></div>${n('size','Fonte pt')}<div class="f t"><label>Cor</label><input type="color" data-e="color" value="${e.color}"></div><div class="f t"><label>Alinh.</label><select data-e="align"><option value="l">Esq</option><option value="c">Centro</option><option value="r">Dir</option></select></div>`:''}
   <button class="sm" id="eDel">Excluir</button></div></details>`}}
- if(cur==='capa')h=coverPanel()+h;
- {const nc=numCfg();h+=`<details class="grp"><summary>Numeração das páginas</summary><div><div class="f t"><label>Numerar páginas</label><input type="checkbox" data-nm="on" ${nc.on?'checked':''}></div><div class="f t"><label>Posição</label><select data-nm="pos"><option value="o"${nc.pos==='o'?' selected':''}>Canto externo</option><option value="c"${nc.pos==='c'?' selected':''}>Centro</option></select></div><div class="f t"><label>Tamanho pt</label><input type="number" data-nm="size" min="6" max="24" step="0.5" value="${nc.size}"></div><p class="hint">Automática: conta da capa (pág. 1) e se ajusta sozinha quando entram ou saem páginas. Não aparece na capa, contra-capa, versos nem no voucher.</p></div></details>`}
+ if(cur==='capa')h=coverColors()+coverPanel()+h;
+ const mio=S.layout&&cur.startsWith('miolo:')&&!getPg(cur).fixed;
+ if(mio)h=mioloPanel()+h;else{const nc=numCfg();h+=`<details class="grp"><summary>Numeração das páginas</summary><div><div class="f t"><label>Numerar páginas</label><input type="checkbox" data-nm="on" ${nc.on?'checked':''}></div><div class="f t"><label>Posição</label><select data-nm="pos"><option value="o"${nc.pos==='o'?' selected':''}>Canto externo</option><option value="c"${nc.pos==='c'?' selected':''}>Centro</option></select></div><div class="f t"><label>Tamanho pt</label><input type="number" data-nm="size" min="6" max="24" step="0.5" value="${nc.size}"></div><p class="hint">Automática: conta da capa (pág. 1) e se ajusta sozinha quando entram ou saem páginas. Não aparece na capa, contra-capa, versos nem no voucher.</p></div></details>`
  h+=`<details class="grp"><summary>Página: ${esc(seq().find(s=>s.key===cur)?.name||'')}</summary><div>
   <div class="f t"><label>Cor de fundo</label><span><input type="color" id="pBg" value="${pageBgOf(cur)}"> <button class="sm" id="pBgR">padrão</button> <button class="sm" id="pBgAll">todas</button></span></div>
   <div><div class="hint" style="margin:0 0 4px">Paleta CMYK (clique para escolher a cor da página):</div>${FAMS.map(f=>`<div style="display:flex;gap:4px;margin-bottom:3px;align-items:center"><span style="width:58px;font-size:11px;color:var(--mut)">${f.n}</span>${f.vs.map(x=>`<button data-sw="${x.hex}" title="C${x.v[0]} M${x.v[1]} Y${x.v[2]} K${x.v[3]}" style="width:26px;height:22px;padding:0;border-radius:6px;background:${x.hex}"></button>`).join('')}</div>`).join('')}</div>
@@ -1027,10 +975,11 @@ var buildInsp=function(){const el=$('#insp');let h='';
   <div class="f t"><label>Arte vem com</label><select id="pArtM"><option value="bleed">sangria (${S.book.w+2*S.book.bleed}×${S.book.h+2*S.book.bleed})</option><option value="trim">tamanho final</option></select></div>
   ${cur.startsWith('miolo:')&&S.layout&&pageBgOf(cur)==='#ffffff'&&!getPg(cur).bg?'<p class="hint">Página sem cards: fundo branco automático.</p>':''}
   ${cur.startsWith('miolo:')&&S.layout?`<div class="f t"><label>Cards removidos</label><span>${getPg(cur).removed||0} <button class="sm" id="cDel">Excluir último</button> <button class="sm" id="cRest">Restaurar</button></span></div>`:''}
-  <div style="display:flex;gap:6px"><button class="sm" id="xTxt">+ Texto</button><button class="sm" id="xImg">+ Imagem</button></div></div></details>`;
+  <div style="display:flex;gap:6px"><button class="sm" id="xTxt">+ Texto</button><button class="sm" id="xImg">+ Imagem</button></div></div></details>`;}
  el.innerHTML=h;const pgm=$('#pArtM');if(pgm)pgm.value=getPg(cur).artMode||'bleed';
  el.querySelectorAll('[data-e]').forEach(i=>{const e=getPg(cur).extras.find(x=>x.id===selExtra);if(i.tagName==='SELECT')i.value=e.align})}
 $('#insp').addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.mc){S.layout[t.dataset.mc]=t.value;if(t.dataset.mc==='cBg')S.pages.miolo.forEach(p=>{if(!p.fixed)delete p.bg});dirty(true);return}
  if(t.dataset.nm){const nc=numCfg(),k=t.dataset.nm;if(t.type==='checkbox')nc[k]=t.checked;else if(t.type==='number'){const v=parseFloat(t.value);if(v!==v)return;nc[k]=Math.min(24,Math.max(6,v))}else nc[k]=t.value;dirty(true);return}
  if(t.dataset.cv){const c=ensureCover(),k=t.dataset.cv;if(t.type==='checkbox')c[k]=t.checked;else if(t.type==='number'){const v=parseFloat(t.value);if(v!==v)return;c[k]=Math.min(+t.max,Math.max(+t.min,v))}else c[k]=t.value;if(k==='bg')delete getPg('capa').bg;dirty(true);return}
  if(t.dataset.cc){const c=ensureCover(),d=c.cells[cvSel]||(c.cells[cvSel]={});d[t.dataset.cc]=t.value;dirty(true);return}
@@ -1056,6 +1005,7 @@ $('#insp').addEventListener('click',e=>{const id=e.target.id,pg=getPg(cur);
  else if(id==='iLogoX'){const cd=S.cards[selCard];if(cd){delete cd.logo}}
  else if(e.target.dataset.sw){pg.bg=e.target.dataset.sw}
  else if(id==='pBgR'){delete pg.bg}
+ else if(id==='mcAuto'){['cBg','cBar','cFoot','cTxt'].forEach(k=>delete S.layout[k]);S.pages.miolo.forEach(p=>{if(!p.fixed)delete p.bg})}
  else if(id==='cDel'){const per=S.layout.cols*S.layout.rows;if((pg.removed||0)>=per)return toast('Todos os cards já foram removidos');pg.removed=(pg.removed||0)+1;selCard=null;toast('Último card removido — espaço livre para imagem')}
  else if(id==='cRest'){const per=S.layout.cols*S.layout.rows,rm=pg.removed||0;if(!rm)return;const j=per-rm;if(validImgs(pg,S.layout).some(m=>{const c=j%S.layout.cols,r=Math.floor(j/S.layout.cols);return c>=m.c&&c<m.c+m.cw&&r>=m.r&&r<m.r+m.rh}))return toast('Remova a imagem que ocupa esse espaço antes');pg.removed=rm-1}
  else if(id==='mDel'){pg.imgs=pg.imgs.filter(x=>x.id!==selImg);selImg=null}
@@ -1068,21 +1018,24 @@ $('#insp').addEventListener('click',e=>{const id=e.target.id,pg=getPg(cur);
  else if(id==='eDel'){pg.extras=pg.extras.filter(x=>x.id!==selExtra);selExtra=null}
  else return;dirty()});
 
-/* presets */
-function autoName(L){return`MIOLO ${L.rows}X${L.cols}`}
-function fullName(L){const b=autoName(L);const ex=presets.find(p=>p.name===b);
- return ex&&JSON.stringify(ex.cfg)!==JSON.stringify(L)?`${b} · card ${L.cardW}x${L.cardH} · qr ${L.qrW}x${L.qrH}`:b}
-function buildPresets(){const act=presets.find(p=>p.id===S.activePreset),mod=act&&S.layout&&JSON.stringify(act.cfg)!==JSON.stringify(S.layout);
- $('#presets').innerHTML=presets.map(p=>`<div class="chip ${p.id===S.activePreset?'on':''}" data-p="${p.id}"><span class="n">${esc(p.name)}</span>${p.id===S.activePreset&&mod?'<i>alterado</i>':''}<button class="px" data-del="${p.id}" title="Excluir preset">×</button></div>`).join('')||'<p class="hint">Sem presets.</p>';
- const pn=$('#pName');if(S.layout&&document.activeElement!==pn)pn.value=fullName(S.layout);$('#saveBox').style.display=S.layout?'flex':'none'}
-$('#presets').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){e.stopPropagation();const p=presets.find(x=>x.id===d.dataset.del);if(!p)return;
- if(!confirm('Excluir o preset "'+p.name+'"?'+(presets.length===1?'\n\nÉ o único preset: ficará sem nenhum.':'')+'\n\nIsso não pode ser desfeito. A revista atual não muda.'))return;
- presets=presets.filter(x=>x.id!==p.id);if(S.activePreset===p.id)S.activePreset=null;savePresets();dirty();toast('Preset excluído');return}
- const c=e.target.closest('[data-p]');if(!c)return;const p=presets.find(x=>x.id===c.dataset.p);S.layout={...DEF5X3,...JSON.parse(JSON.stringify(p.cfg))};S.activePreset=p.id;
- if(validate(S.layout).length)toast('Preset excede margens — ajustado');if(S.layout.autoFill)fillAll(S.layout);else autoFit(S.layout);if(cur!==cur.startsWith('miolo:')&&!cur.startsWith('miolo:'))cur='miolo:0';dirty()});
-$('#bSavePre').onclick=()=>{if(!S.layout)return;const name=$('#pName').value.trim()||fullName(S.layout),ex=presets.find(p=>p.name===name);
- if(ex)ex.cfg=JSON.parse(JSON.stringify(S.layout));else{const p={id:'p'+Date.now(),name,cfg:JSON.parse(JSON.stringify(S.layout))};presets.push(p);S.activePreset=p.id}
- if(ex)S.activePreset=ex.id;savePresets();toast('Preset salvo: '+name);dirty()};
+/* ============ modelos do miolo (só o miolo muda; novos modelos entram pelo código) ============ */
+const MODELS=[{name:'15 por página',desc:'3 colunas × 5 linhas, QR abaixo do card',cols:3,rows:5,gapX:9,gapY:8,qrIn:false},
+ {name:'20 por página',desc:'4 colunas × 5 linhas: logo, categoria e QR dentro do card',cols:4,rows:5,gapX:6,gapY:5,qrIn:true}];
+function applyModel(M){const old=S.layout,op=old?old.cols*old.rows:0,all=[];let imgs=0;
+ if(old)S.pages.miolo.forEach((pg,i)=>{if(pg.fixed)return;imgs+=(pg.imgs||[]).length;for(let j=0;j<op-(pg.removed||0);j++){const c=S.cards[i*op+j];if(c)all.push(c)}});
+ if(imgs&&!confirm('Há imagens ocupando espaços vazios do miolo. Elas podem deixar de aparecer no novo modelo. Continuar?'))return;
+ const{name,desc,...g}=M,L=S.layout={...DEF5X3,...(old||{}),...g,autoFill:true},per=L.cols*L.rows;fillAll(L);
+ selCard=selExtra=selImg=null;S.cards={};const free=[];
+ S.pages.miolo.forEach((pg,i)=>{if(pg.fixed)pg.removed=per;else{free.push(i);pg.removed=0}});
+ while(free.length*per<all.length){S.pages.miolo.push({});free.push(S.pages.miolo.length-1)}
+ all.forEach((c,k)=>{S.cards[free[Math.floor(k/per)]*per+k%per]=c});S.mioloMin=S.pages.miolo.length;
+ sortCards();
+ if(all.length){const nm=S.pages.miolo.filter(pg=>pg.fixed||(pg.removed||0)<per||pg.bg||pg.art||(pg.imgs&&pg.imgs.length)||(pg.extras&&pg.extras.length));
+  if(nm.length&&nm.length<S.pages.miolo.length)reorg(nm)}
+ if(!cur.startsWith('miolo:'))cur='miolo:'+Math.max(0,S.pages.miolo.findIndex(p=>!p.fixed));
+ dirty();toast('Modelo aplicado: '+name)}
+$('#bModel').onclick=()=>{const L=S.layout;dlg('<h3>Modelos do miolo</h3><p class="hint">Capa, folhas de rosto e voucher não mudam.</p>'+MODELS.map((m,i)=>'<button class="md'+(L&&L.cols===m.cols&&L.rows===m.rows?' p':'')+'" data-i="'+i+'" style="display:block;width:100%;margin:8px 0;padding:14px;text-align:left"><b>'+m.name+'</b><br><small>'+m.desc+'</small></button>').join(''),
+ ()=>{$('#dlgBody').querySelectorAll('.md').forEach(b=>b.onclick=()=>{$('#dlg').close();applyModel(MODELS[+b.dataset.i])})})};
 
 /* ============ sequência ============ */
 var buildSeq=function(){$('#seq').innerHTML=seq().map((s,i)=>`<div class="pg ${s.key===cur?'on':''}" data-k="${s.key}">${thumbSvg(s.key)}<div><b>${s.name}</b><span>pág. ${i+1}</span></div></div>`).join('')}
@@ -1121,9 +1074,8 @@ function edgeColor(src){return new Promise(res=>{const im=new Image();im.onload=
  let best=null;for(const b of bins.values())if(!best||b[0]>best[0])best=b;if(!best)return res(null);const v=[1,2,3,4].map(n=>Math.round(best[n]/best[0]*100));
  res(v[0]+v[1]+v[2]+v[3]<=12?null:v)}catch(e){res(null)}};im.onerror=()=>res(null);im.src=src})}
 async function autoBgScan(){if(abgBusy)return;abgBusy=true;let ch=false;try{for(const cd of Object.values(S.cards)){if(!cd||!cd.logo||cd.cover)continue;const k=cd.logo.length;if(cd.abgK===k+'c')continue;const v=await edgeColor(cd.logo);cd.abgC=v;cd.abg=v?cmykHex(...v):'#ffffff';cd.abgK=k+'c';ch=true}}finally{abgBusy=false}if(ch)dirty(true)}
-function dirty(light){if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(fixVouchers())light=false;renderPreview();autoBgScan();syncCtrls();if(!light){buildInsp();buildPresets();buildCtrlsMaybe()}
+function dirty(light){if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(fixVouchers())light=false;renderPreview();autoBgScan();if(!light){buildInsp()}
  clearTimeout(thumbT);thumbT=setTimeout(buildSeq,light?250:30);clearTimeout(saveT);saveT=setTimeout(persist,900)})}
-let ctrlsFor=null;function buildCtrlsMaybe(){const k=!!S.layout;if(ctrlsFor!==k||!$('#ctrls').children.length){ctrlsFor=k;buildCtrls()}}
 ['gSafe','gBleed','gGrid'].forEach(id=>$('#'+id).onchange=e=>{({gSafe:()=>showSafe=e.target.checked,gBleed:()=>showBleed=e.target.checked,gGrid:()=>showGrid=e.target.checked})[id]();dirty(true)});
 $('#zi').onclick=()=>{zoom=Math.min(4,zoom*1.2);dirty(true)};$('#zo').onclick=()=>{zoom=Math.max(.3,zoom/1.2);dirty(true)};$('#zf').onclick=()=>{zoom=1;dirty(true)};
 addEventListener('resize',()=>dirty(true));
@@ -1167,7 +1119,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261224103747';
+const BUILD='20261229073128';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
@@ -1249,7 +1201,7 @@ addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(saveT)
 async function restore(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get('proj');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
 function loadState(j){const _r=loadState0(j);sortCards();return _r}
 function loadState0(j){const o=typeof j==='string'?JSON.parse(j):j;S=Object.assign(S,o);S.layout=o.layout?migTab({...DEF5X3,...o.layout}):null;if(S.layout&&S.layout.cardW===50&&S.layout.barOverhang===2&&S.layout.gapX===13){Object.assign(S.layout,{cardW:54,barOverhang:0,gapX:9});S.activePreset=null}
- if(S.layout)for(const k of['barText','footerText'])if(/TABATINGA/.test(S.layout[k]))S.layout[k]='MANAUS';ensureMiolo();if(!loaded0){loaded0=1;cur='capa'}else if(!seq().some(s=>s.key===cur))cur='capa';selCard=selExtra=null;ctrlsFor=null}
+ if(S.layout)for(const k of['barText','footerText'])if(/TABATINGA/.test(S.layout[k]))S.layout[k]='MANAUS';ensureMiolo();if(!loaded0){loaded0=1;cur='capa'}else if(!seq().some(s=>s.key===cur))cur='capa';selCard=selExtra=null}
 $('#bSave').onclick=()=>download(new Blob([JSON.stringify(S)],{type:'application/json'}),'revista-projeto.json');
 $('#bOpen').onclick=()=>$('#fOpen').click();
 $('#fOpen').onchange=async e=>{if(e.target.files[0]){loadState(await e.target.files[0].text());dirty();toast('Projeto aberto')}};
@@ -1403,7 +1355,7 @@ $('#bFinal').onclick=()=>{const now=new Date();
   try{const pages=await renderAllPages();
    {const rec={id,month:mo,year:yr,pages,w:S.book.w,h:S.book.h,project:JSON.stringify(S),ts:Date.now()};await dbPut('ed:'+id,rec);folderEdition(id,rec)}
    toast('Edição de '+MESES[mo]+' de '+yr+' finalizada');
-   if(confirm('Edição de '+MESES[mo]+' de '+yr+' salva em “Revistas finalizadas”.\n\nIniciar uma nova edição em branco agora?\n(Layout e presets são mantidos; cards, logos e páginas são limpos.)')){
+   if(confirm('Edição de '+MESES[mo]+' de '+yr+' salva em “Revistas finalizadas”.\n\nIniciar uma nova edição em branco agora?\n(O modelo é mantido; cards, logos e páginas são limpos.)')){
     S.cards={};S.pages={capa:{},versoCapa:{},versoContra:{},contra:{},miolo:[{}]};S.mioloMin=1;cur='miolo:0';selCard=selExtra=selImg=null;dirty()}
   }catch(e){toast('Erro: '+e.message);console.error(e)}finally{busy(false)}}})};
 const spineColor=m=>hslHex((m*30+210)%360,.55,.32);
@@ -1447,11 +1399,11 @@ function busy(on,t){$('#busy').classList.toggle('on',on);if(t)$('#busyT').textCo
 (()=>{const hd=document.querySelector('header'),h1=hd.querySelector('h1'),g=ids=>{const d=document.createElement('div');d.className='bgp';ids.forEach(i=>d.appendChild(document.getElementById(i)));return d};
  const meta=document.createElement('div');meta.className='hmeta';
  const n=new Date();meta.innerHTML='<div id="edChip"><i></i><span id="edTxt"></span></div><div id="ring" title=""><svg viewBox="0 0 46 46"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#27c4ff"/><stop offset="1" stop-color="#8a5cff"/></linearGradient></defs><circle class="bgc" cx="23" cy="23" r="18"/><circle class="fg" cx="23" cy="23" r="18" stroke-dasharray="113.1" stroke-dashoffset="113.1"/></svg><b>0%</b></div>';
- h1.after(meta);const a=g(['bBook','bOpen','bSave']),b=g(['bAddImg']),c=g(['bShelf','bPend','bFinal','bFlip','bExp']);hd.append(a,b,c)})();
+ h1.after(meta);const a=g(['bBook','bOpen','bSave']),b=g(['bModel','bAddImg']),c=g(['bShelf','bPend','bFinal','bFlip','bExp']);hd.append(a,b,c)})();
 const MES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 $('#edTxt').textContent=MES[new Date().getMonth()]+' '+new Date().getFullYear();
 function updRing(){const L=S.layout;let tot=0,ok=0;if(L){const per=L.cols*L.rows;S.pages.miolo.forEach((pg,i)=>{const v=per-(pg.removed||0);for(let j=0;j<v;j++){tot++;if((S.cards[i*per+j]||{}).logo)ok++}})}
- const p=tot?ok/tot:0,r=$('#ring');r.querySelector('.fg').style.strokeDashoffset=113.1*(1-p);r.querySelector('b').textContent=Math.round(p*100)+'%';r.title=tot?ok+' de '+tot+' cards com logo':'Aplique um preset para ver o progresso'}
+ const p=tot?ok/tot:0,r=$('#ring');r.querySelector('.fg').style.strokeDashoffset=113.1*(1-p);r.querySelector('b').textContent=Math.round(p*100)+'%';r.title=tot?ok+' de '+tot+' cards com logo':'Escolha um modelo para ver o progresso'}
 // dock flutuante
 (()=>{const sec=document.querySelector('section.c'),d=document.createElement('div');d.id='dock';sec.appendChild(d);
  const I=p=>'<svg viewBox="0 0 24 24">'+p+'</svg>';
@@ -1461,23 +1413,14 @@ function updRing(){const L=S.layout;let tot=0,ok=0;if(L){const per=L.cols*L.rows
  const sp=()=>{const s=document.createElement('i');s.className='sep';return s};
  d.append($('#pPrev'),$('#pNext'),sp(),$('#zo'),$('#zl'),$('#zi'),$('#zf'),sp(),pal);
  pal.onclick=()=>openCmd()})();
-// abas do painel direito
-(()=>{const pad=document.querySelector('aside:last-of-type .pad'),lay=document.createElement('div'),itm=document.createElement('div');lay.id='tabLayout';itm.id='tabItem';lay.className='tabp';itm.className='tabp hide';
- const kids=['#presets','#saveBox','#ctrls'].map(s=>$(s));pad.querySelector('h3').remove();kids.forEach(k=>lay.appendChild(k));itm.appendChild($('#insp'));
- const tabs=document.createElement('div');tabs.id='tabs';tabs.dataset.t='layout';tabs.innerHTML='<i id="tabInd"></i><button data-t="layout" class="on">Layout & Presets</button><button data-t="item">Página & Seleção</button>';
- pad.append(tabs,lay,itm);
- window.setTab=t=>{tabs.dataset.t=t;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));lay.classList.toggle('hide',t!=='layout');itm.classList.toggle('hide',t!=='item');const x=t==='layout'?lay:itm;x.style.animation='none';x.offsetWidth;x.style.animation=''};
- tabs.onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)}})();
-let _selSig='';const _bi=buildInsp;buildInsp=function(){_bi();const s=''+selCard+selExtra+selImg;if(s!==_selSig){_selSig=s;if(selCard!==null||selExtra||selImg)setTab('item')}};
 // anel de progresso acompanha o preview
 const _rp2=renderPreview;renderPreview=function(){_rp2();updRing()};
-// paleta de comandos
-const cm=document.createElement('div');cm.id='cmdk';cm.innerHTML='<div class="box"><input id="cmdIn" placeholder="Digite um comando, página ou preset…  (Esc fecha)" autocomplete="off"><ul id="cmdUl"></ul></div>';document.body.appendChild(cm);
+const cm=document.createElement('div');cm.id='cmdk';cm.innerHTML='<div class="box"><input id="cmdIn" placeholder="Digite um comando, página ou modelo…  (Esc fecha)" autocomplete="off"><ul id="cmdUl"></ul></div>';document.body.appendChild(cm);
 document.body.insertAdjacentHTML('beforeend','<div id="cmdkHint">Ctrl+K · comandos</div>');
 let cmdSel=0,cmdList=[];
 function cmdItems(){const A=[['Finalizar edição','Ação',()=>$('#bFinal').click()],['Revistas finalizadas','Ação',()=>$('#bShelf').click()],['Leitura 3D','Ação',()=>$('#bFlip').click()],['Exportar PDF…','Ação',()=>$('#bExp').click()],['Adicionar imagem','Ação',()=>$('#bAddImg').click()],['Adicionar página de miolo','Ação',()=>$('#bAddM').click()],['Salvar projeto (.json)','Ação',()=>$('#bSave').click()],['Configurar livro (tamanho, sangria)','Ação',()=>$('#bBook').click()],['Ordenar cards A–Z agora','Ação',()=>{if(S.layout)S.layout.sortOn=true;toast(sortCards()?'Cards reordenados A–Z':'Já estão em ordem');dirty()}],['Ajustar zoom','Visual',()=>$('#zf').click()],['Mostrar / ocultar guias de margem','Visual',()=>$('#gSafe').click()],['Mostrar / ocultar sangria','Visual',()=>$('#gBleed').click()]];
  seq().forEach(s=>A.push(['Ir para: '+s.name,'Página',()=>{cur=s.key;selCard=selExtra=selImg=null;dirty()}]));
- presets.forEach(p=>A.push(['Aplicar preset: '+p.name,'Preset',()=>{const el=document.querySelector('[data-p="'+p.id+'"]');el&&el.click()}]));return A}
+ MODELS.forEach(m=>A.push(['Modelo: '+m.name,'Modelo',()=>applyModel(m)]));return A}
 function cmdRender(){const q=$('#cmdIn').value.toLowerCase().trim();cmdList=cmdItems().filter(i=>!q||i[0].toLowerCase().includes(q));cmdSel=Math.min(cmdSel,Math.max(0,cmdList.length-1));
  $('#cmdUl').innerHTML=cmdList.map((i,k)=>'<li class="'+(k===cmdSel?'on':'')+'" data-i="'+k+'">'+esc(i[0])+'<small>'+i[1]+'</small></li>').join('')||'<li>Nada encontrado</li>'}
 function openCmd(){cm.classList.add('on');$('#cmdIn').value='';cmdSel=0;cmdRender();setTimeout(()=>$('#cmdIn').focus(),30)}
@@ -1519,7 +1462,7 @@ function mobileSheet(){
  bar.innerHTML='<i class="lg"></i><div class="tt"><b>REVISTA B2BTECH AMAZÔNIA</b><span id="mEd"></span></div><button id="mSyn"></button><button id="mMenu" aria-label="Menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="#fff"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>';hd.prepend(bar);
  const sh=document.createElement('div');sh.id='msheet';const bk=document.createElement('div');bk.id='mback';document.body.append(bk,sh);
  const I=p=>'<svg viewBox="0 0 24 24">'+p+'</svg>';
- const A=[['bOpen','Abrir',I('<path d="M3 7h6l2 2h10v10H3z"/>')],['bSave','Salvar arquivo',I('<path d="M5 3h12l3 3v15H5z"/><path d="M8 3v6h8V3"/>')],['bBook','Formato do livro',I('<path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/>')],['bAddImg','+ Imagem',I('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>')],['bShelf','Revistas finalizadas',I('<path d="M4 20V8M9 20V4M14 20V10M19 20V6"/>')],['bFlip','Leitura 3D',I('<path d="M4 5h7v14H4zM13 5h7v14h-7z"/>')],['bFinal','Finalizar edição',I('<path d="m5 13 4 4L19 7"/>'),1],['bExp','Exportar PDF',I('<path d="M12 4v11m-4-4 4 4 4-4M5 20h14"/>'),1]];
+ const A=[['bOpen','Abrir',I('<path d="M3 7h6l2 2h10v10H3z"/>')],['bSave','Salvar arquivo',I('<path d="M5 3h12l3 3v15H5z"/><path d="M8 3v6h8V3"/>')],['bBook','Formato do livro',I('<path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/>')],['bModel','Modelos',I('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M12 3v18"/>')],['bAddImg','+ Imagem',I('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>')],['bShelf','Revistas finalizadas',I('<path d="M4 20V8M9 20V4M14 20V10M19 20V6"/>')],['bFlip','Leitura 3D',I('<path d="M4 5h7v14H4zM13 5h7v14h-7z"/>')],['bFinal','Finalizar edição',I('<path d="m5 13 4 4L19 7"/>'),1],['bExp','Exportar PDF',I('<path d="M12 4v11m-4-4 4 4 4-4M5 20h14"/>'),1]];
  sh.innerHTML='<div class="grab"></div><h4>Ações</h4><div class="g">'+A.map(a=>'<button data-b="'+a[0]+'"'+(a[3]?' class="p"':'')+'>'+a[2]+a[1]+'</button>').join('')+'</div><h4>Visualização</h4><div id="mTg"></div><h4>Nuvem</h4><div class="g"><button data-b="__cloud">'+I('<path d="M7 18a4 4 0 1 1 .8-7.9A5.5 5.5 0 0 1 18.5 11 3.5 3.5 0 0 1 18 18z"/>')+'Sincronizar</button></div>';
  [['gSafe','Margens de segurança'],['gBleed','Sangria'],['gGrid','Cotas']].forEach(([id,t])=>{const d=document.createElement('label');d.className='tg';d.innerHTML='<span>'+t+'</span>';const c=document.getElementById(id),n=document.createElement('input');n.type='checkbox';n.checked=c.checked;n.onchange=()=>{c.checked=n.checked;c.dispatchEvent(new Event('change'))};d.append(n);$('#mTg').append(d)});
  const close=()=>document.body.classList.remove('ms');
@@ -1530,7 +1473,7 @@ function mobileSheet(){
  setInterval(sync,1500);sync();
  // botão flutuante: editar o card selecionado
  const fab=document.createElement('button');fab.id='mfab';fab.innerHTML='✎ Editar';$('main').append(fab);
- fab.onclick=()=>{setTab('item');document.querySelector('#mnav [data-v=panel]').click()};
+ fab.onclick=()=>{document.querySelector('#mnav [data-v=panel]').click()};
  const _b=buildInsp;buildInsp=function(){_b();fab.classList.toggle('on',innerWidth<=820&&(selCard!==null||!!selExtra||!!selImg)&&$('main').dataset.v==='stage')};
  // pinça para zoom
  let d0=0,z0=1;const st=$('#stage');

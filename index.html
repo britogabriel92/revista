@@ -672,6 +672,8 @@ function numCfg(){if(!S.num)S.num={on:true,pos:'o',size:10};return S.num}
 const COVER0={bg:'#0b1f5c',mT:8,mL:8,mR:8,mB:8,gap:3,rad:4,topN:5,botN:5,cellMaxH:36,catH:6,catText:'CATEGORIA AQUI',catBg:'#ffffff',catFg:'#000000',
  logoPct:41,logoZoom:90,zv:1,logoBg:'#26110b',logo:'',lw:0,lh:0,logoInit:false,bandOn:true,bandH:12,bandBg:'#d90000',bandFg:'#ffffff',bandText:'meu público-alvo é você',bandSize:22,
  midCols:2,midRows:1,adText:'ANUNCIE AQUI',adBg:'#ffffff',adFg:'#d90000',adSize:16,cells:{}};
+// fundo da logomarca na capa: uma cor por mês (jan..dez), sem repetir; todas escuras p/ o amarelo aparecer
+const MESCOR=['#0f3d6e','#5b1a6e','#0b5d3b','#7a1020','#8a4b00','#005a66','#a3121a','#1b2a7a','#3f5f0b','#8a0f5c','#2b2f36','#26110b'];
 let cvLogoP=0,cvMidP=0,cvSel='t0';
 function ensureCover(){if(!S.cover)S.cover={};for(const k in COVER0)if(S.cover[k]===undefined)S.cover[k]=JSON.parse(JSON.stringify(COVER0[k]));
  if(S.cover.zv!==1){S.cover.zv=1;S.cover.logoZoom=90}
@@ -697,7 +699,7 @@ function coverLayout(o){const B=S.book,c=ensureCover(),items=[],g=c.gap,x0=c.mL,
  const rowH=n=>n>0?Math.min((iw-(n-1)*g)/n,c.cellMaxH)+sg+c.catH:0,hT=rowH(c.topN),hB=rowH(c.botN),hBand=c.bandOn?c.bandH:0;
  const blocks=[hT>0,true,c.bandOn,true,hB>0].filter(Boolean).length,avail=Math.max(30,ih-hT-hB-hBand-(blocks-1)*g),hLogo=avail*c.logoPct/100,hMid=avail-hLogo;let y=y0;
  if(hT){row('t',c.topN,y,false);y+=hT+g}
- items.push({t:'rect',x:x0,y,w:iw,h:hLogo,fill:c.logoBg,r:R});
+ items.push({t:'rect',x:x0,y,w:iw,h:hLogo,fill:MESCOR[new Date().getMonth()],r:R});
  if(c.logo&&!o.light){const s=Math.min((iw-8)/c.lw,(hLogo-8)/c.lh)*c.logoZoom/100;items.push({t:'img',src:c.logo,x:x0+(iw-c.lw*s)/2,y:y+(hLogo-c.lh*s)/2,w:c.lw*s,h:c.lh*s})}
  y+=hLogo+g;
  if(c.bandOn){items.push({t:'rect',x:x0,y,w:iw,h:c.bandH,fill:c.bandBg,r:R});if(!o.light)fitText(items,c.bandText,x0,y,iw,c.bandH,c.bandFg,c.bandSize,1.5);y+=c.bandH+g}
@@ -941,7 +943,7 @@ function mioloPanel(){const L=S.layout,bc=barCols(cur,{}),bg=pageBgOf(cur),ft=L.
  return`<details class="grp" open><summary>Cores do miolo</summary><div>${f('cBg','Fundo da página',L.cBg||bg)}${f('cBar','Faixa das categorias',bc.bg)}${f('cFoot','Rodapé',ft)}${f('cTxt','Texto das faixas',L.cTxt||bc.fg)}
  <button class="sm" id="mcAuto">Voltar às cores automáticas</button><div class="f t"><label>Cards removidos</label><span>${rm} <button class="sm" id="cDel">Excluir último</button> <button class="sm" id="cRest">Restaurar</button></span></div></div></details>`}
 function coverColors(){const c=ensureCover(),f=(k,l)=>`<div class="f t"><label>${l}</label><input type="color" data-cv="${k}" value="${String(c[k]||'#ffffff').toLowerCase()}"></div>`;
- return`<details class="grp" open><summary>Cores da capa</summary><div>${f('bg','Fundo da página')}${f('logoBg','Fundo da logo')}${f('catBg','Faixa das categorias')}${f('catFg','Texto das categorias')}${f('bandBg','Faixa central')}${f('bandFg','Texto da faixa central')}</div></details>`}
+ return`<details class="grp" open><summary>Cores da capa</summary><div>${f('bg','Fundo da página')}${f('catBg','Faixa das categorias')}${f('catFg','Texto das categorias')}${f('bandBg','Faixa central')}${f('bandFg','Texto da faixa central')}</div></details>`}
 var buildInsp=function(){const el=$('#insp');let h='';
  if(selCard!==null&&S.layout){const cd=S.cards[selCard]||{};
   h=`<details class="grp" open><summary>Card #${selCard+1}</summary><div>
@@ -1152,7 +1154,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261229141250';
+const BUILD='20261229161043';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();

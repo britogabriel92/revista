@@ -778,7 +778,7 @@ async function applyCapa(){try{const J=u=>fetch(u,{cache:'no-cache'}).then(r=>r.
   c.cells[id]=Object.assign(c.cells[id]||{},{logo:cv.toDataURL('image/jpeg',.92),lw:cv.width,lh:cv.height,cat:cap[i].cat,bg,qid:cap[i].id,name:e.name})}
  const ids=new Set(cap.map(x=>x.id)),nm=new Set(cap.map(x=>emp[x.id]&&naz(emp[x.id].name)));
  for(const k of Object.keys(S.cards)){const cd=S.cards[k];if(cd&&(ids.has(cd.qid)||nm.has(naz(cd.name||''))))delete S.cards[k]}
- S.capaSig=sig;sortCards();return true}catch(e){return false}}
+ S.capaSig=sig;sortCards();syncCapaMiolo();return true}catch(e){return false}}
 /* ============ SVG ============ */
 let cpn=0;const urlCache=new Map();
 function blobUrl(d){if(urlCache.has(d))return urlCache.get(d);const[h,b]=d.split(','),m=/:(.*?);/.exec(h)[1],s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
@@ -1033,12 +1033,26 @@ function applyModel(M){const old=S.layout;if(old&&old.cols===M.cols&&old.rows===
  while(free.length*per<all.length){S.pages.miolo.push({});free.push(S.pages.miolo.length-1)}
  all.forEach((c,k)=>{S.cards[free[Math.floor(k/per)]*per+k%per]=c});S.mioloMin=S.pages.miolo.length;
  sortCards();
- if(all.length){const nm=S.pages.miolo.filter(pg=>pg.fixed||(pg.removed||0)<per||pg.bg||pg.art||(pg.imgs&&pg.imgs.length)||(pg.extras&&pg.extras.length));
-  if(nm.length&&nm.length<S.pages.miolo.length)reorg(nm)}
+ if(all.length)pruneMiolo();
  if(!cur.startsWith('miolo:'))cur='miolo:'+Math.max(0,S.pages.miolo.findIndex(p=>!p.fixed));
  dirty();toast('Modelo aplicado: '+name)}
 const CAPAS=[10,8,6].map(n=>({n,name:n+' na capa',desc:n/2+' em cima e '+n/2+' embaixo'}));
-function applyCapaModel(M){const c=ensureCover();c.topN=c.botN=M.n/2;cur='capa';selCard=selExtra=selImg=null;cvSel='t0';dirty();toast('Capa: '+M.name)}
+// empresa da capa que não cabe no modelo vai para o miolo (A–Z); ao voltar a caber, sai do miolo. Nunca promove outra.
+const CARDKEEP=['cat','barText','wa','ig','fb','addr','bg','barBg'];
+function syncCapaMiolo(){const L=S.layout;if(!L)return 0;const c=ensureCover(),per=L.cols*L.rows,same=(cd,d)=>d.qid&&cd.qid===d.qid||!!d.name&&naz(cd.name||'')===naz(d.name),
+  stem=x=>naz(x||'').split(/[ ,]/)[0].replace(/s$/,''),add=[];let out=0;
+ for(const[id,d]of Object.entries(c.cells)){const m=/^([tb])(\d+)$/.exec(id);if(!m||!d.logo||!(d.qid||d.name))continue;
+  const vis=+m[2]<(m[1]==='t'?c.topN:c.botN),keys=Object.keys(S.cards).filter(k=>S.cards[k]&&same(S.cards[k],d));
+  if(vis)keys.forEach(k=>{const cd=S.cards[k];d.card={};CARDKEEP.forEach(f=>{if(cd[f]!=null)d.card[f]=cd[f]});delete S.cards[k];out++});
+  else if(!keys.length){const seg=Object.values(S.cards).find(x=>x&&x.cat&&stem(x.cat)===stem(d.cat));
+   add.push({...(d.card||{cat:seg?seg.cat:d.cat}),name:d.name,qid:d.qid,logo:d.logo,lw:d.lw,lh:d.lh})}}
+ if(!add.length&&!out)return 0;
+ if(add.length){const i=S.pages.miolo.length,n=Math.ceil(add.length/per);for(let k=0;k<n;k++)S.pages.miolo.push({removed:per-Math.min(per,add.length-k*per)});
+  add.forEach((cd,k)=>S.cards[(i+Math.floor(k/per))*per+k%per]=cd);S.mioloMin=S.pages.miolo.length}
+ selCard=null;sortCards();pruneMiolo();return add.length}
+function pruneMiolo(){const L=S.layout,per=L.cols*L.rows,nm=S.pages.miolo.filter(pg=>pg.fixed||(pg.removed||0)<per||pg.bg||pg.art||(pg.imgs&&pg.imgs.length)||(pg.extras&&pg.extras.length));
+ if(nm.length&&nm.length<S.pages.miolo.length)reorg(nm)}
+function applyCapaModel(M){const c=ensureCover();c.topN=c.botN=M.n/2;syncCapaMiolo();cur='capa';selCard=selExtra=selImg=null;cvSel='t0';dirty();toast('Capa: '+M.name)}
 $('#bModel').onclick=()=>{const btn=(g,i,m)=>'<button class="md" data-g="'+g+'" data-i="'+i+'" style="display:block;width:100%;margin:6px 0;padding:11px 14px;text-align:left"><b>'+m.name+'</b><br><small>'+m.desc+'</small></button>';
  dlg('<h3>Modelos</h3><h4>Capa</h4><p class="hint">Logomarca e os 2 slots grandes ficam sempre.</p>'+CAPAS.map((m,i)=>btn('c',i,m)).join('')+'<h4>Miolo</h4><p class="hint">Folhas de rosto e voucher não mudam.</p>'+MODELS.map((m,i)=>btn('m',i,m)).join(''),
  ()=>{const bs=$('#dlgBody').querySelectorAll('.md'),mark=()=>bs.forEach(b=>{const L=S.layout,m=(b.dataset.g==='c'?CAPAS:MODELS)[+b.dataset.i];
@@ -1127,7 +1141,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261229114702';
+const BUILD='20261229115354';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();

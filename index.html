@@ -719,7 +719,7 @@ function coverPanel(){const c=ensureCover(),ids=coverIds();if(!ids.some(x=>x[0]=
  <div class="f t"><label>Texto categoria</label><input type="color" data-cc="catFg" value="${d.catFg||c.catFg}"></div>`:''}
  <button class="sm" id="cvCellR">Restaurar padrão deste</button></div></details>
  <details class="grp"><summary>Capa — geral</summary><div>
- ${n('topN','Quadrados em cima',0,8)}${n('botN','Quadrados embaixo',0,8)}${n('midCols','Meio: colunas',1,4)}${n('midRows','Meio: linhas',1,3)}
+ ${n('midCols','Meio: colunas',1,4)}${n('midRows','Meio: linhas',1,3)}
  ${n('cellMaxH','Altura máx. quadrado mm',15,80)}${n('catH','Altura categoria mm',3,14,.5)}${n('logoZoom','Logo: tamanho da imagem % (só a logo)',20,100)}${n('logoPct','Retângulo marrom: altura %',15,70)}
  ${n('gap','Espaçamento mm',1,10,.5)}${n('rad','Cantos mm',0,10,.5)}${n('mT','Margem topo mm',3,30,.5)}${n('mB','Margem base mm',3,30,.5)}${n('mL','Margem esquerda mm',3,30,.5)}${n('mR','Margem direita mm',3,30,.5)}
  ${tx('adText','Texto padrão dos anúncios')}${col('adBg','Fundo dos anúncios')}${col('adFg','Texto dos anúncios')}
@@ -770,7 +770,7 @@ function voucherLayout(o,side){const B=S.book,L=S.layout,sb0=safeBox(L,B),sx=sb0
 
 /* insercao automatica na capa: data/capa.json (ordem t0..t4,b0..b4) + data/empresas.json */
 async function applyCapa(){try{const J=u=>fetch(u,{cache:'no-cache'}).then(r=>r.json()),[cap,emp]=await Promise.all([J('data/capa.json'),J('data/empresas.json')]),sig=JSON.stringify(cap)+cap.map(x=>(emp[x.id]||{}).logo+(emp[x.id]||{}).pbg+((emp[x.id]||{}).v||'')).join();if(S.capaSig===sig)return false;
- const c=ensureCover();c.topN=5;c.botN=5;
+ const c=ensureCover();
  for(let i=0;i<cap.length&&i<10;i++){const e=emp[cap[i].id];if(!e)continue;const id=(i<5?'t':'b')+(i%5);
   const im=await new Promise(r=>{const m=new Image();m.onload=()=>r(m);m.onerror=()=>r(null);m.src=e.logo});if(!im)continue;
   const k=Math.min(1,800/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);const x=cv.getContext('2d');x.drawImage(im,0,0,cv.width,cv.height);
@@ -1037,8 +1037,13 @@ function applyModel(M){const old=S.layout;if(old&&old.cols===M.cols&&old.rows===
   if(nm.length&&nm.length<S.pages.miolo.length)reorg(nm)}
  if(!cur.startsWith('miolo:'))cur='miolo:'+Math.max(0,S.pages.miolo.findIndex(p=>!p.fixed));
  dirty();toast('Modelo aplicado: '+name)}
-$('#bModel').onclick=()=>{const L=S.layout;dlg('<h3>Modelos do miolo</h3><p class="hint">Capa, folhas de rosto e voucher não mudam.</p>'+MODELS.map((m,i)=>'<button class="md'+(L&&L.cols===m.cols&&L.rows===m.rows&&!!L.white===m.white?' p':'')+'" data-i="'+i+'" style="display:block;width:100%;margin:8px 0;padding:14px;text-align:left"><b>'+m.name+'</b><br><small>'+m.desc+'</small></button>').join(''),
- ()=>{$('#dlgBody').querySelectorAll('.md').forEach(b=>b.onclick=()=>{$('#dlg').close();applyModel(MODELS[+b.dataset.i])})})};
+const CAPAS=[10,8,6].map(n=>({n,name:n+' na capa',desc:n/2+' em cima e '+n/2+' embaixo'}));
+function applyCapaModel(M){const c=ensureCover();c.topN=c.botN=M.n/2;cur='capa';selCard=selExtra=selImg=null;cvSel='t0';dirty();toast('Capa: '+M.name)}
+$('#bModel').onclick=()=>{const btn=(g,i,m)=>'<button class="md" data-g="'+g+'" data-i="'+i+'" style="display:block;width:100%;margin:6px 0;padding:11px 14px;text-align:left"><b>'+m.name+'</b><br><small>'+m.desc+'</small></button>';
+ dlg('<h3>Modelos</h3><h4>Capa</h4><p class="hint">Logomarca e os 2 slots grandes ficam sempre.</p>'+CAPAS.map((m,i)=>btn('c',i,m)).join('')+'<h4>Miolo</h4><p class="hint">Folhas de rosto e voucher não mudam.</p>'+MODELS.map((m,i)=>btn('m',i,m)).join(''),
+ ()=>{const bs=$('#dlgBody').querySelectorAll('.md'),mark=()=>bs.forEach(b=>{const L=S.layout,m=(b.dataset.g==='c'?CAPAS:MODELS)[+b.dataset.i];
+   b.classList.toggle('p',b.dataset.g==='c'?ensureCover().topN*2===m.n&&ensureCover().botN*2===m.n:!!L&&L.cols===m.cols&&L.rows===m.rows&&!!L.white===m.white)});
+  bs.forEach(b=>b.onclick=()=>{b.dataset.g==='c'?applyCapaModel(CAPAS[+b.dataset.i]):applyModel(MODELS[+b.dataset.i]);mark()});mark()})};
 
 /* ============ sequência ============ */
 var buildSeq=function(){$('#seq').innerHTML=seq().map((s,i)=>`<div class="pg ${s.key===cur?'on':''}" data-k="${s.key}">${thumbSvg(s.key)}<div><b>${s.name}</b><span>pág. ${i+1}</span></div></div>`).join('')}
@@ -1122,7 +1127,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261229073533';
+const BUILD='20261229114702';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
@@ -1423,7 +1428,7 @@ document.body.insertAdjacentHTML('beforeend','<div id="cmdkHint">Ctrl+K · coman
 let cmdSel=0,cmdList=[];
 function cmdItems(){const A=[['Finalizar edição','Ação',()=>$('#bFinal').click()],['Revistas finalizadas','Ação',()=>$('#bShelf').click()],['Leitura 3D','Ação',()=>$('#bFlip').click()],['Exportar PDF…','Ação',()=>$('#bExp').click()],['Adicionar imagem','Ação',()=>$('#bAddImg').click()],['Adicionar página de miolo','Ação',()=>$('#bAddM').click()],['Salvar projeto (.json)','Ação',()=>$('#bSave').click()],['Configurar livro (tamanho, sangria)','Ação',()=>$('#bBook').click()],['Ordenar cards A–Z agora','Ação',()=>{if(S.layout)S.layout.sortOn=true;toast(sortCards()?'Cards reordenados A–Z':'Já estão em ordem');dirty()}],['Ajustar zoom','Visual',()=>$('#zf').click()],['Mostrar / ocultar guias de margem','Visual',()=>$('#gSafe').click()],['Mostrar / ocultar sangria','Visual',()=>$('#gBleed').click()]];
  seq().forEach(s=>A.push(['Ir para: '+s.name,'Página',()=>{cur=s.key;selCard=selExtra=selImg=null;dirty()}]));
- MODELS.forEach(m=>A.push(['Modelo: '+m.name,'Modelo',()=>applyModel(m)]));return A}
+ CAPAS.forEach(m=>A.push(['Capa: '+m.name,'Modelo',()=>applyCapaModel(m)]));MODELS.forEach(m=>A.push(['Modelo: '+m.name,'Modelo',()=>applyModel(m)]));return A}
 function cmdRender(){const q=$('#cmdIn').value.toLowerCase().trim();cmdList=cmdItems().filter(i=>!q||i[0].toLowerCase().includes(q));cmdSel=Math.min(cmdSel,Math.max(0,cmdList.length-1));
  $('#cmdUl').innerHTML=cmdList.map((i,k)=>'<li class="'+(k===cmdSel?'on':'')+'" data-i="'+k+'">'+esc(i[0])+'<small>'+i[1]+'</small></li>').join('')||'<li>Nada encontrado</li>'}
 function openCmd(){cm.classList.add('on');$('#cmdIn').value='';cmdSel=0;cmdRender();setTimeout(()=>$('#cmdIn').focus(),30)}

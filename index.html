@@ -672,9 +672,11 @@ function numCfg(){if(!S.num)S.num={on:true,pos:'o',size:10};return S.num}
 const COVER0={bg:'#0b1f5c',mT:8,mL:8,mR:8,mB:8,gap:3,rad:4,topN:5,botN:5,cellMaxH:36,catH:6,catText:'CATEGORIA AQUI',catBg:'#ffffff',catFg:'#000000',
  logoPct:41,logoZoom:90,zv:1,logoBg:'#26110b',logo:'',lw:0,lh:0,logoInit:false,bandOn:true,bandH:12,bandBg:'#d90000',bandFg:'#ffffff',bandText:'meu público-alvo é você',bandSize:22,
  midCols:2,midRows:1,adText:'ANUNCIE AQUI',adBg:'#ffffff',adFg:'#d90000',adSize:16,cells:{}};
-let cvLogoP=0,cvSel='t0';
+let cvLogoP=0,cvMidP=0,cvSel='t0';
 function ensureCover(){if(!S.cover)S.cover={};for(const k in COVER0)if(S.cover[k]===undefined)S.cover[k]=JSON.parse(JSON.stringify(COVER0[k]));
  if(S.cover.zv!==1){S.cover.zv=1;S.cover.logoZoom=90}
+ if(S.cover.midV!==1&&!cvMidP){cvMidP=1;const st=S;/* os 2 quadrados grandes viraram 3, com as fotos */
+  Promise.all([0,1,2].map(i=>new Promise(r=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);r({logo:c.toDataURL('image/jpeg',.92),lw:im.width,lh:im.height})};im.onerror=()=>r(null);im.src='assets/capa-meio-'+i+'.jpg'}))).then(a=>{cvMidP=0;if(S!==st||!a.every(Boolean))return;const c=S.cover;c.midV=1;c.midCols=3;c.midRows=1;a.forEach((p,i)=>c.cells['m'+i]=p);dirty()})}
  if(S.cover.logoV!==4&&!cvLogoP){cvLogoP=1;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,1200/im.width);c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);
   const d=x.getImageData(0,0,c.width,c.height).data;let x0=c.width,y0=c.height,x1=0,y1=0;for(let y=0;y<c.height;y++)for(let q=0;q<c.width;q++){const k=(y*c.width+q)*4;if(d[k+3]>20){if(q<x0)x0=q;if(q>x1)x1=q;if(y<y0)y0=y;if(y>y1)y1=y}}
   const p=Math.round(.03*c.width);x0=Math.max(0,x0-p);y0=Math.max(0,y0-p);x1=Math.min(c.width,x1+p);y1=Math.min(c.height,y1+p);const o=document.createElement('canvas');o.width=x1-x0;o.height=y1-y0;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);
@@ -1141,7 +1143,7 @@ async function initBackup(){try{if(navigator.storage&&navigator.storage.persist)
    const once=async()=>{removeEventListener('pointerdown',once,true);if(await folderOk(true)){await folderSync(false);persist()}svStat()};addEventListener('pointerdown',once,true)}}}
  svStat()}
 /* ===== GitHub: projeto na branch "dados" do repositório. Leitura pública (todos os aparelhos abrem o mesmo projeto); salvar exige token (uma vez por aparelho) ===== */
-const BUILD='20261229115354';
+const BUILD='20261229132945';
 async function hardReload(to){try{for(const x of await navigator.serviceWorker.getRegistrations())await x.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
  try{await persist();if(CL.tok)await cPush()}catch(e){}location.replace(location.pathname+'?v='+(to||Date.now()))}
 async function chkBuild(){if(location.protocol!=='https:'||document.hidden)return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
